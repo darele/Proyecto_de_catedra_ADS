@@ -1,4 +1,3 @@
-
 package recursoshumanos;
 
 import java.io.IOException;
@@ -47,20 +46,74 @@ public class TarifaServlet extends HttpServlet {
             idEmpleado = idEmpleado.trim();
 
             if (idEmpleado.length() > 10) {
+
                 throw new IllegalArgumentException(
                     "El carnet no puede superar 10 caracteres."
                 );
             }
 
-            // VALIDAR TARIFA
+            // CONSULTAR DATOS ACTUALES DEL EMPLEADO
 
-            if (monto == null || monto.trim().isEmpty()) {
+            EmpleadosDAO empleadosDAO = new EmpleadosDAO();
+
+            String[] empleado =
+                    empleadosDAO.obtenerEmpleadoPorId(idEmpleado);
+
+            if (empleado == null) {
+
                 throw new IllegalArgumentException(
-                    "Ingresá una tarifa."
+                    "El empleado ingresado no existe."
                 );
             }
 
-            double valorTarifa = Double.parseDouble(monto);
+            // VALIDAR QUE EXISTA ALGUN DATO NUEVO
+
+            boolean cambiarTarifa =
+                    monto != null && !monto.trim().isEmpty();
+
+            boolean cambiarEntrada =
+                    entrada != null && !entrada.trim().isEmpty();
+
+            boolean cambiarSalida =
+                    salida != null && !salida.trim().isEmpty();
+
+            if (!cambiarTarifa &&
+                !cambiarEntrada &&
+                !cambiarSalida) {
+
+                throw new IllegalArgumentException(
+                    "Ingresá una nueva tarifa o un nuevo horario."
+                );
+            }
+
+            // CONSERVAR TARIFA ACTUAL SI NO SE MODIFICA
+
+            if (!cambiarTarifa) {
+                monto = empleado[3];
+            }
+
+            // CONSERVAR HORARIO ACTUAL SI NO SE MODIFICA
+
+            if (!cambiarEntrada) {
+                entrada = empleado[4];
+            }
+
+            if (!cambiarSalida) {
+                salida = empleado[5];
+            }
+
+            // VALIDAR TARIFA
+
+            if (monto == null || monto.trim().isEmpty()) {
+
+                throw new IllegalArgumentException(
+                    "El empleado no tiene una tarifa asignada. "
+                    + "Ingresá una tarifa."
+                );
+            }
+
+            double valorTarifa =
+                    Double.parseDouble(monto.trim());
 
             if (!Double.isFinite(valorTarifa) ||
                 valorTarifa <= 0) {
@@ -73,12 +126,14 @@ public class TarifaServlet extends HttpServlet {
             // VALIDAR FECHA
 
             if (fecha == null || fecha.trim().isEmpty()) {
+
                 throw new IllegalArgumentException(
                     "Seleccioná una fecha."
                 );
             }
 
-            LocalDate fechaTarifa = LocalDate.parse(fecha);
+            LocalDate fechaTarifa =
+                    LocalDate.parse(fecha.trim());
 
             // VALIDAR HORARIOS
 
@@ -86,21 +141,26 @@ public class TarifaServlet extends HttpServlet {
                 salida == null || salida.trim().isEmpty()) {
 
                 throw new IllegalArgumentException(
-                    "Completá los horarios."
+                    "El empleado no tiene un horario completo. "
+                    + "Ingresá las horas correspondientes."
                 );
             }
 
-            LocalTime horaEntrada = LocalTime.parse(entrada);
-            LocalTime horaSalida = LocalTime.parse(salida);
+            LocalTime horaEntrada =
+                    LocalTime.parse(entrada.trim());
+
+            LocalTime horaSalida =
+                    LocalTime.parse(salida.trim());
 
             if (!horaSalida.isAfter(horaEntrada)) {
+
                 throw new IllegalArgumentException(
                     "La hora de salida debe ser posterior "
                     + "a la hora de entrada."
                 );
             }
 
-            // REGISTRAR TARIFA EN MYSQL
+            // REGISTRAR NUEVA TARIFA EN MYSQL
 
             TarifaDAO dao = new TarifaDAO();
 
@@ -113,10 +173,13 @@ public class TarifaServlet extends HttpServlet {
             );
 
             if (registrado) {
-                mensaje = "Tarifa registrada correctamente.";
+
+                mensaje = "Tarifa u horario registrado "
+                        + "correctamente.";
+
             } else {
-                mensaje = "No se pudo registrar la tarifa. "
-                        + "Verificá que el empleado exista.";
+
+                mensaje = "No se pudo registrar el cambio.";
             }
 
         } catch (DateTimeParseException e) {
@@ -133,8 +196,9 @@ public class TarifaServlet extends HttpServlet {
 
         } catch (Exception e) {
 
-            mensaje = "Ocurrió un error al registrar la tarifa.";
-            log("Error al registrar tarifa", e);
+            mensaje = "Ocurrió un error al registrar el cambio.";
+
+            log("Error al registrar tarifa u horario", e);
         }
 
         request.setAttribute("mensaje", mensaje);

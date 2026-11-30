@@ -1,4 +1,3 @@
-
 <%@page contentType="text/html" pageEncoding="UTF-8"%>
 <%@page import="java.time.LocalDate"%>
 <%@page import="java.util.List"%>
@@ -36,14 +35,26 @@
     }
 %>
 
+<%!
+    private String escapar(String dato) {
+        return dato == null ? "—" : dato.replace("&", "&amp;")
+            .replace("<", "&lt;").replace(">", "&gt;")
+            .replace("\"", "&quot;").replace("'", "&#39;");
+    }
+%>
+
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+
     <title>RBO | Recursos Humanos</title>
 
     <style>
+
         * {
             box-sizing: border-box;
         }
@@ -136,6 +147,10 @@
             gap: 20px;
         }
 
+        .campo-completo {
+            grid-column: 1 / -1;
+        }
+
         label {
             display: block;
             margin-bottom: 8px;
@@ -143,15 +158,21 @@
             font-size: 14px;
         }
 
-        input {
+        input, select, textarea {
             width: 100%;
             padding: 12px;
             border: 1px solid #cbd5e1;
             border-radius: 8px;
             font-size: 14px;
+            font-family: Arial, sans-serif;
         }
 
-        input:focus {
+        textarea {
+            resize: vertical;
+            min-height: 90px;
+        }
+
+        input:focus, select:focus, textarea:focus {
             outline: none;
             border-color: #2563eb;
         }
@@ -171,12 +192,39 @@
             background: #1d4ed8;
         }
 
+        button:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        .boton-permiso {
+            background: #16a34a;
+        }
+
+        .boton-permiso:hover {
+            background: #15803d;
+        }
+
+        .boton-permiso:disabled {
+            background: #94a3b8;
+        }
+
         .mensaje {
             background: #e0f2fe;
             color: #075985;
             padding: 15px;
             border-radius: 8px;
             margin: 20px 0;
+        }
+
+        .mensaje-exito {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .mensaje-error {
+            background: #fee2e2;
+            color: #991b1b;
         }
 
         .nota {
@@ -226,7 +274,24 @@
             padding: 25px;
         }
 
+        input:disabled {
+            background: #e2e8f0;
+            cursor: not-allowed;
+        }
+
+        .info-permiso {
+            background: #f0fdf4;
+            border-left: 4px solid #16a34a;
+            color: #166534;
+            padding: 15px;
+            border-radius: 6px;
+            font-size: 14px;
+            margin: 20px 0;
+            line-height: 1.6;
+        }
+
         @media(max-width: 800px) {
+
             .sidebar {
                 position: static;
                 width: 100%;
@@ -241,16 +306,23 @@
                 grid-template-columns: 1fr;
             }
         }
+
     </style>
+
 </head>
 
 <body>
 
+    <!-- MENU LATERAL -->
+
     <aside class="sidebar">
+
         <h2>RBO</h2>
+
         <p>Sistema de Recursos Humanos</p>
 
         <div class="menu">
+
             <a href="#panel" class="active">
                 Panel principal
             </a>
@@ -263,17 +335,29 @@
                 Registro de tarifas
             </a>
 
+            <a href="#permisos">
+                Registro de permisos
+            </a>
+
             <a href="#historial">
                 Historial
             </a>
+
         </div>
+
     </aside>
 
     <main>
 
         <header id="panel">
+
             <h1>Recursos Humanos</h1>
-            <p>Administración de empleados y tarifas</p>
+
+            <p>
+                Administración de empleados, tarifas,
+                horarios y permisos
+            </p>
+
         </header>
 
         <!-- TARJETAS CON DATOS REALES -->
@@ -281,22 +365,29 @@
         <section class="cards">
 
             <div class="card">
+
                 <p>Empleados registrados</p>
+
                 <h2>
                     <%= totalEmpleados >= 0
                         ? totalEmpleados : "No disponible" %>
                 </h2>
+
             </div>
 
             <div class="card">
+
                 <p>Tarifas registradas</p>
+
                 <h2>
                     <%= totalTarifas >= 0
                         ? totalTarifas : "No disponible" %>
                 </h2>
+
             </div>
 
             <div class="card">
+
                 <p>Estado del sistema</p>
 
                 <h2 class="<%= conexionCorrecta
@@ -306,6 +397,7 @@
                         ? "Conectado" : "Error de conexión" %>
 
                 </h2>
+
             </div>
 
         </section>
@@ -326,14 +418,18 @@
                 <table class="tabla-historial">
 
                     <thead>
+
                         <tr>
+
                             <th>Carnet</th>
                             <th>Nombre</th>
                             <th>Apellido</th>
                             <th>Rol</th>
                             <th>Entrada</th>
                             <th>Salida</th>
+
                         </tr>
+
                     </thead>
 
                     <tbody>
@@ -341,17 +437,26 @@
                         <% if (errorEmpleados != null) { %>
 
                             <tr>
+
                                 <td colspan="6" class="vacio">
-                                    <%= errorEmpleados %>
+
+                                    <%= escapar(errorEmpleados) %>
+
                                 </td>
+
                             </tr>
 
-                        <% } else if (empleados.isEmpty()) { %>
+                        <% } else if (empleados == null ||
+                                      empleados.isEmpty()) { %>
 
                             <tr>
+
                                 <td colspan="6" class="vacio">
+
                                     No hay empleados registrados.
+
                                 </td>
+
                             </tr>
 
                         <% } else { %>
@@ -359,19 +464,17 @@
                             <% for (String[] empleado : empleados) { %>
 
                                 <tr>
+
                                     <% for (String dato : empleado) { %>
 
                                         <td>
-                                            <%= dato == null
-                                                ? "—"
-                                                : dato.replace("&", "&amp;")
-                                                      .replace("<", "&lt;")
-                                                      .replace(">", "&gt;")
-                                                      .replace("\"", "&quot;")
-                                                      .replace("'", "&#39;") %>
+
+                                            <%= escapar(dato) %>
+
                                         </td>
 
                                     <% } %>
+
                                 </tr>
 
                             <% } %>
@@ -386,15 +489,16 @@
 
         </section>
 
-        <!-- FORMULARIO DE TARIFAS -->
+        <!-- FORMULARIO DE TARIFAS Y HORARIOS -->
 
         <section class="panel" id="registro">
 
-            <h2>Registrar nueva tarifa</h2>
+            <h2>Registrar cambio de tarifa u horario</h2>
 
             <p>
-                Completá los siguientes campos para registrar
-                una nueva tarifa de empleado.
+                Seleccioná qué deseás modificar.
+                Los campos deshabilitados conservarán
+                los valores de la tabla empleado.
             </p>
 
             <%
@@ -404,7 +508,9 @@
             %>
 
                 <div class="mensaje">
-                    <%= mensaje %>
+
+                    <%= escapar(mensaje.toString()) %>
+
                 </div>
 
             <%
@@ -418,82 +524,315 @@
                 <div class="fields">
 
                     <div>
+
                         <label for="idEmpleado">
                             Carnet del empleado
                         </label>
 
-                        <input
-                            type="text"
-                            id="idEmpleado"
-                            name="idEmpleado"
-                            maxlength="10"
-                            placeholder="Ej. TEST001"
-                            required>
+                        <input type="text"
+                               id="idEmpleado"
+                               name="idEmpleado"
+                               maxlength="10"
+                               placeholder="Ej. TEST001"
+                               required>
+
                     </div>
 
                     <div>
-                        <label for="tarifa">
-                            Tarifa
+
+                        <label for="tipoCambio">
+                            ¿Qué deseás modificar?
                         </label>
 
-                        <input
-                            type="number"
-                            id="tarifa"
-                            name="tarifa"
-                            step="0.01"
-                            min="0"
-                            placeholder="0.00"
-                            required>
+                        <select id="tipoCambio">
+
+                            <option value="tarifa">
+                                Solo tarifa
+                            </option>
+
+                            <option value="horario">
+                                Solo horario
+                            </option>
+
+                            <option value="ambos">
+                                Tarifa y horario
+                            </option>
+
+                        </select>
+
                     </div>
 
                     <div>
+
                         <label for="fecha">
-                            Fecha de tarifa
+                            Fecha de aplicación
                         </label>
 
-                        <input
-                            type="date"
-                            id="fecha"
-                            name="fecha"
-                            value="<%= LocalDate.now() %>"
-                            required>
+                        <input type="date"
+                               id="fecha"
+                               name="fecha"
+                               value="<%= LocalDate.now() %>"
+                               required>
+
                     </div>
 
                     <div>
+
+                        <label for="tarifa">
+                            Tarifa ($)
+                        </label>
+
+                        <input type="number"
+                               id="tarifa"
+                               name="tarifa"
+                               step="0.01"
+                               min="0.01"
+                               placeholder="0.00"
+                               required>
+
+                    </div>
+
+                    <div>
+
                         <label for="horaEntrada">
                             Hora de entrada
                         </label>
 
-                        <input
-                            type="time"
-                            id="horaEntrada"
-                            name="horaEntrada"
-                            value="08:00"
-                            required>
+                        <input type="time"
+                               id="horaEntrada"
+                               name="horaEntrada"
+                               disabled>
+
                     </div>
 
                     <div>
+
                         <label for="horaSalida">
                             Hora de salida
                         </label>
 
-                        <input
-                            type="time"
-                            id="horaSalida"
-                            name="horaSalida"
-                            value="17:00"
-                            required>
+                        <input type="time"
+                               id="horaSalida"
+                               name="horaSalida"
+                               disabled>
+
                     </div>
 
                 </div>
 
                 <button type="submit">
-                    Guardar tarifa
+
+                    Guardar cambio
+
                 </button>
 
                 <p class="nota">
-                    Los datos se registrarán en la base
-                    de datos del sistema RBO.
+
+                    Se agregará un nuevo registro
+                    al historial de tarifas.
+
+                    Los datos originales del empleado
+                    no se modificarán.
+
+                </p>
+
+            </form>
+
+        </section>
+
+        <!-- FORMULARIO DE PERMISOS -->
+
+        <section class="panel" id="permisos">
+
+            <h2>Registro de permisos</h2>
+
+            <p>
+
+                Registrá los permisos autorizados
+                para los empleados de la empresa.
+
+            </p>
+
+            <div class="info-permiso">
+
+                <strong>Permisos laborales</strong>
+
+                <p>
+
+                    El período autorizado se registrará
+                    en la tabla marca para que pueda
+                    ser considerado como tiempo trabajado.
+
+                </p>
+
+            </div>
+
+            <!-- MENSAJES DE EXITO Y ERROR -->
+
+            <%
+                Object mensajePermiso =
+                    request.getAttribute("mensajePermiso");
+
+                if (mensajePermiso != null) {
+
+                    boolean permisoExitoso =
+                        Boolean.TRUE.equals(
+                            request.getAttribute("exitoPermiso")
+                        );
+            %>
+
+                <div class="mensaje <%= permisoExitoso
+                    ? "mensaje-exito" : "mensaje-error" %>">
+
+                    <%= escapar(mensajePermiso.toString()) %>
+
+                </div>
+
+            <%
+                }
+            %>
+
+            <form
+                action="${pageContext.request.contextPath}/RH/registrarPermiso"
+                method="POST">
+
+                <div class="fields">
+
+                    <!-- SELECCIONAR EMPLEADO -->
+
+                    <div>
+
+                        <label for="empleadoPermiso">
+
+                            Seleccionar empleado
+
+                        </label>
+
+                        <select id="empleadoPermiso"
+                                name="idEmpleado"
+                                required>
+
+                            <option value="">
+
+                                Seleccioná un empleado
+
+                            </option>
+
+                            <% if (empleados != null) { %>
+
+                                <% for (String[] empleado : empleados) { %>
+
+                                    <option value="<%= escapar(empleado[0]) %>">
+
+                                        <%= escapar(empleado[0]) %>
+                                        -
+                                        <%= escapar(empleado[1]) %>
+                                        <%= escapar(empleado[2]) %>
+
+                                    </option>
+
+                                <% } %>
+
+                            <% } %>
+
+                        </select>
+
+                    </div>
+
+                    <!-- FECHA DEL PERMISO -->
+
+                    <div>
+
+                        <label for="fechaPermiso">
+
+                            Fecha del permiso
+
+                        </label>
+
+                        <input type="date"
+                               id="fechaPermiso"
+                               name="fechaPermiso"
+                               value="<%= LocalDate.now() %>"
+                               required>
+
+                    </div>
+
+                    <!-- HORA DE INICIO -->
+
+                    <div>
+
+                        <label for="horaInicio">
+
+                            Hora de inicio del permiso
+
+                        </label>
+
+                        <input type="time"
+                               id="horaInicio"
+                               name="horaInicio"
+                               required>
+
+                    </div>
+
+                    <!-- HORA DE FINALIZACION -->
+
+                    <div>
+
+                        <label for="horaFin">
+
+                            Hora de finalización del permiso
+
+                        </label>
+
+                        <input type="time"
+                               id="horaFin"
+                               name="horaFin"
+                               required>
+
+                    </div>
+
+                    <!-- COMENTARIO -->
+
+                    <div class="campo-completo">
+
+                        <label for="comentario">
+
+                            Motivo o comentario del permiso
+
+                        </label>
+
+                        <textarea id="comentario"
+                                  name="comentario"
+                                  maxlength="78"
+                                  placeholder="Ej. Cita médica, trámite personal o permiso autorizado."></textarea>
+
+                        <p class="nota">
+
+                            Máximo 78 caracteres.
+
+                        </p>
+
+                    </div>
+
+                </div>
+
+                <button type="submit"
+                        class="boton-permiso"
+                        <%= empleados == null || empleados.isEmpty()
+                            ? "disabled" : "" %>>
+
+                    Registrar permiso
+
+                </button>
+
+                <p class="nota">
+
+                    El permiso será almacenado
+                    en la tabla marca.
+
+                    No se modificarán las tarifas
+                    ni los datos originales del empleado.
+
                 </p>
 
             </form>
@@ -505,6 +844,7 @@
         <section class="panel" id="historial">
 
             <h2>Historial de tarifas</h2>
+
             <p>Últimos 100 registros de tarifas.</p>
 
             <div class="tabla-contenedor">
@@ -512,14 +852,18 @@
                 <table class="tabla-historial">
 
                     <thead>
+
                         <tr>
+
                             <th>ID</th>
                             <th>Empleado</th>
                             <th>Fecha</th>
                             <th>Entrada</th>
                             <th>Salida</th>
                             <th>Tarifa</th>
+
                         </tr>
+
                     </thead>
 
                     <tbody>
@@ -527,17 +871,26 @@
                         <% if (errorHistorial != null) { %>
 
                             <tr>
+
                                 <td colspan="6" class="vacio">
-                                    <%= errorHistorial %>
+
+                                    <%= escapar(errorHistorial) %>
+
                                 </td>
+
                             </tr>
 
-                        <% } else if (historial.isEmpty()) { %>
+                        <% } else if (historial == null ||
+                                      historial.isEmpty()) { %>
 
                             <tr>
+
                                 <td colspan="6" class="vacio">
+
                                     No hay tarifas registradas.
+
                                 </td>
+
                             </tr>
 
                         <% } else { %>
@@ -545,12 +898,19 @@
                             <% for (String[] registro : historial) { %>
 
                                 <tr>
-                                    <td><%= registro[0] %></td>
-                                    <td><%= registro[1] %></td>
-                                    <td><%= registro[2] %></td>
-                                    <td><%= registro[3] %></td>
-                                    <td><%= registro[4] %></td>
-                                    <td>$<%= registro[5] %></td>
+
+                                    <td><%= escapar(registro[0]) %></td>
+
+                                    <td><%= escapar(registro[1]) %></td>
+
+                                    <td><%= escapar(registro[2]) %></td>
+
+                                    <td><%= escapar(registro[3]) %></td>
+
+                                    <td><%= escapar(registro[4]) %></td>
+
+                                    <td>$<%= escapar(registro[5]) %></td>
+
                                 </tr>
 
                             <% } %>
@@ -567,5 +927,113 @@
 
     </main>
 
+    <script>
+
+        // CONTROL DE TARIFAS Y HORARIOS
+
+        const tipoCambio =
+            document.getElementById('tipoCambio');
+
+        const tarifa =
+            document.getElementById('tarifa');
+
+        const entrada =
+            document.getElementById('horaEntrada');
+
+        const salida =
+            document.getElementById('horaSalida');
+
+        function actualizarCampos() {
+
+            const cambiarTarifa =
+                tipoCambio.value !== 'horario';
+
+            const cambiarHorario =
+                tipoCambio.value !== 'tarifa';
+
+            tarifa.disabled = !cambiarTarifa;
+            tarifa.required = cambiarTarifa;
+
+            entrada.disabled = !cambiarHorario;
+            entrada.required = cambiarHorario;
+
+            salida.disabled = !cambiarHorario;
+            salida.required = cambiarHorario;
+
+        }
+
+        tipoCambio.addEventListener(
+            'change', actualizarCampos
+        );
+
+        actualizarCampos();
+
+        // VALIDACION DE HORAS DEL PERMISO
+
+        const horaInicio =
+            document.getElementById('horaInicio');
+
+        const horaFin =
+            document.getElementById('horaFin');
+
+        function validarHorasPermiso() {
+
+            if (horaInicio.value &&
+                horaFin.value &&
+                horaFin.value <= horaInicio.value) {
+
+                horaFin.setCustomValidity(
+                    'La hora final debe ser posterior a la hora de inicio.'
+                );
+
+            } else {
+
+                horaFin.setCustomValidity('');
+
+            }
+
+        }
+
+        horaInicio.addEventListener(
+            'change', validarHorasPermiso
+        );
+
+        horaFin.addEventListener(
+            'change', validarHorasPermiso
+        );
+
+        // MENU LATERAL ACTIVO
+
+        const enlaces =
+            document.querySelectorAll('.menu a');
+
+        enlaces.forEach(function(enlace) {
+
+            enlace.addEventListener('click', function() {
+
+                enlaces.forEach(function(item) {
+
+                    item.classList.remove('active');
+
+                });
+
+                enlace.classList.add('active');
+
+            });
+
+        });
+
+        // MOSTRAR RESULTADO DEL REGISTRO DE PERMISO
+
+        <% if (request.getAttribute("mensajePermiso") != null) { %>
+
+            document.getElementById('permisos')
+                    .scrollIntoView();
+
+        <% } %>
+
+    </script>
+
 </body>
+
 </html>

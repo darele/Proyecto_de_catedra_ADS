@@ -1,4 +1,3 @@
-
 package recursoshumanos;
 
 import basededatos.Conexion;
@@ -11,6 +10,7 @@ import java.util.List;
 
 public class EmpleadosDAO {
 
+    // CONSULTAR LISTADO DE EMPLEADOS
     public List<String[]> obtenerEmpleados() {
 
         List<String[]> empleados = new ArrayList<>();
@@ -53,5 +53,48 @@ public class EmpleadosDAO {
         }
 
         return empleados;
+    }
+
+    // CONSULTAR DATOS ACTUALES DE UN EMPLEADO
+    public String[] obtenerEmpleadoPorId(String idEmpleado) {
+
+        String sql = "SELECT id_empleado, nombre, Apellido, "
+                + "tarifa, hora_entrada, hora_salida "
+                + "FROM empleado WHERE id_empleado = ?";
+
+        try (Connection conn = Conexion.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, idEmpleado);
+
+            try (ResultSet rs = ps.executeQuery()) {
+
+                if (rs.next()) {
+
+                    return new String[]{
+                        rs.getString("id_empleado"),
+                        rs.getString("nombre"),
+                        rs.getString("Apellido"),
+                        rs.getString("tarifa"),
+                        rs.getString("hora_entrada"),
+                        rs.getString("hora_salida")
+                    };
+                }
+            }
+
+        } catch (SQLException | ClassNotFoundException e) {
+
+            System.err.println(
+                "Error al consultar empleado: "
+                + e.getMessage()
+            );
+
+            throw new IllegalStateException(
+                "No se pudo consultar el empleado",
+                e
+            );
+        }
+
+        return null;
     }
 }
