@@ -2,11 +2,12 @@ package sv.edu.udb.rbo.beans;
 
 /**
  * Estado de la jornada del empleado. Se guarda en sesión y decide qué se dibuja en
- * MarcaEmpleado.jsp (color de la caja de estado y botón principal).
+ * MarcaEmpleado.jsp (color de la caja de estado, botón principal y disponibilidad de Salida).
  *
  * <p>Flujo: SIN_JORNADA -(Entrada)-> EN_JORNADA -(Receso)-> EN_RECESO
- * -(Retorno)-> DE_VUELTA_DE_RECESO -(Entrada)-> EN_JORNADA ...
- * La Salida lleva siempre a SIN_JORNADA.</p>
+ * -(Retorno)-> DE_VUELTA_DE_RECESO -(Receso)-> EN_RECESO ...
+ * La Salida solo se permite en EN_JORNADA, EN_RECESO o DE_VUELTA_DE_RECESO,
+ * y lleva siempre a SIN_JORNADA.</p>
  *
  * <p>Las vistas leen las propiedades con EL, por ejemplo {@code ${estado.claseCaja}}.</p>
  */
@@ -23,7 +24,7 @@ public enum EstadoMarca {
             AccionMarca.RETORNO),
     DE_VUELTA_DE_RECESO("estado-verde",
             "Estado actual: Has registrado entrada (Retorno de receso)",
-            AccionMarca.ENTRADA);
+            AccionMarca.RECESO);
 
     private final String claseCaja;
     private final String textoCaja;
@@ -48,6 +49,22 @@ public enum EstadoMarca {
             default:
                 return SIN_JORNADA;
         }
+    }
+
+    /** Solo se puede marcar salida si el empleado ya inició jornada o está en receso. */
+    public boolean isPuedeSalir() {
+        return this != SIN_JORNADA;
+    }
+
+    /** Valida en el servidor si {@code accion} está permitida desde este estado. */
+    public boolean permite(AccionMarca accion) {
+        if (accion == null) {
+            return false;
+        }
+        if (accion == AccionMarca.SALIDA) {
+            return isPuedeSalir();
+        }
+        return accion == siguienteAccion;
     }
 
     /** Clase CSS de la caja de estado (definida en css/rbo.css). */

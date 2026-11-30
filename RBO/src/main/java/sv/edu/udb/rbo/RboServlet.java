@@ -20,19 +20,6 @@ import sv.edu.udb.rbo.model.MarcaPeer;
 /**
  * Controlador (la "C" de MVC) de la interfaz de empleado: login, logout y marca de asistencia.
  *
- * <p>Basado en el ShopServlet del libro:</p>
- * <ul>
- *   <li>{@code doGet} delega en {@code doPost}, y el parámetro {@code action} decide qué
- *       vista JSP mostrar. Sin action, o con un action desconocido, muestra la página por
- *       defecto (Capítulos 5 y 10, Listing 10-2).</li>
- *   <li>Se declara y mapea en WEB-INF/web.xml en la ruta {@code /rbo}, como en eshopx
- *       (Capítulos 7 y 10). El Capítulo 5 usa @WebServlet; aquí se dejó todo en web.xml.</li>
- *   <li>A diferencia de ShopServlet, que solo despacha y deja que las JSP pidan los datos al
- *       DataManager, este controlador sigue el Model 2 del Capítulo 3 (Fig. 3-2): pide los
- *       datos al modelo, los deja en el request o en la sesión y hace forward a la vista.
- *       Así las vistas no tienen lógica.</li>
- * </ul>
- *
  * <p>Acciones: (ninguna) | login | logout | marca | registrarMarca.</p>
  */
 public class RboServlet extends HttpServlet {
@@ -211,20 +198,31 @@ public class RboServlet extends HttpServlet {
             return;
         }
         HttpSession session = request.getSession(false);
+        EstadoMarca estadoActual = estadoEnSesion(session);
         AccionMarca accion = AccionMarca.desdeParametro(request.getParameter("tipo_marca"));
         if (accion != null) {
-            Marca marca = new Marca(empleado.getIdEmpleado(), accion.getTipoMarcaDB(),
-                    accion.comentarioPara(request.getParameter("comentario")));
-            try {
-                int idGenerado = dataManager.registrarMarca(marca);
-                // El estado solo avanza si la marca se guardó en la base.
-                session.setAttribute(SESION_ESTADO, EstadoMarca.despuesDe(accion));
-                Marca marcaRegistrada = MarcaPeer.getMarcaPorId(dataManager, idGenerado);
-                dataManager.logMarca(empleado.getIdEmpleado(), marcaRegistrada);
-                request.setAttribute("mensaje", accion.getMensajeConfirmacion());
-            } catch (SQLException e) {
-                LOG.log(Level.SEVERE, "No se pudo registrar la marca", e);
-                request.setAttribute("mensaje", "Error al registrar la marca: " + e.getMessage());
+            if (!estadoActual.permite(accion)) {
+                if (accion == AccionMarca.SALIDA) {
+                    request.setAttribute("error", "No puede marcar salida sin haber registrado una entrada previa.");
+                } else if (accion == AccionMarca.ENTRADA) {
+                    request.setAttribute("error", "Ya tiene una entrada registrada en su jornada actual.");
+                } else {
+                    request.setAttribute("error", "La acción seleccionada no es válida para su estado actual.");
+                }
+            } else {
+                Marca marca = new Marca(empleado.getIdEmpleado(), accion.getTipoMarcaDB(),
+                        accion.comentarioPara(request.getParameter("comentario")));
+                try {
+                    int idGenerado = dataManager.registrarMarca(marca);
+                    // El estado solo avanza si la marca se guardó en la base.
+                    session.setAttribute(SESION_ESTADO, EstadoMarca.despuesDe(accion));
+                    Marca marcaRegistrada = MarcaPeer.getMarcaPorId(dataManager, idGenerado);
+                    dataManager.logMarca(empleado.getIdEmpleado(), marcaRegistrada);
+                    request.setAttribute("mensaje", accion.getMensajeConfirmacion());
+                } catch (SQLException e) {
+                    LOG.log(Level.SEVERE, "No se pudo registrar la marca", e);
+                    request.setAttribute("error", "Error al registrar la marca: " + e.getMessage());
+                }
             }
         }
         request.setAttribute("estado", estadoEnSesion(session));

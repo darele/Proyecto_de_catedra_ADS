@@ -29,7 +29,31 @@ class EstadoMarcaTest {
         estado = EstadoMarca.despuesDe(estado.getSiguienteAccion());
         assertEquals(EstadoMarca.DE_VUELTA_DE_RECESO, estado);
         assertEquals("estado-verde", estado.getClaseCaja());
-        assertFalse(estado.getSiguienteAccion().isBotonAmarillo());
+        assertEquals(AccionMarca.RECESO, estado.getSiguienteAccion());
+        assertTrue(estado.getSiguienteAccion().isBotonAmarillo());
+    }
+
+    @Test
+    void noPermiteSalidaSinHaberIniciadoJornada() {
+        assertFalse(EstadoMarca.SIN_JORNADA.isPuedeSalir());
+        assertFalse(EstadoMarca.SIN_JORNADA.permite(AccionMarca.SALIDA));
+
+        assertTrue(EstadoMarca.EN_JORNADA.isPuedeSalir());
+        assertTrue(EstadoMarca.EN_JORNADA.permite(AccionMarca.SALIDA));
+
+        assertTrue(EstadoMarca.EN_RECESO.isPuedeSalir());
+        assertTrue(EstadoMarca.EN_RECESO.permite(AccionMarca.SALIDA));
+
+        assertTrue(EstadoMarca.DE_VUELTA_DE_RECESO.isPuedeSalir());
+        assertTrue(EstadoMarca.DE_VUELTA_DE_RECESO.permite(AccionMarca.SALIDA));
+    }
+
+    @Test
+    void noPermiteDobleEntradaMientrasEstaEnJornada() {
+        assertTrue(EstadoMarca.SIN_JORNADA.permite(AccionMarca.ENTRADA));
+        assertFalse(EstadoMarca.EN_JORNADA.permite(AccionMarca.ENTRADA));
+        assertFalse(EstadoMarca.EN_RECESO.permite(AccionMarca.ENTRADA));
+        assertFalse(EstadoMarca.DE_VUELTA_DE_RECESO.permite(AccionMarca.ENTRADA));
     }
 
     @Test
