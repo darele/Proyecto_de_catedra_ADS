@@ -1,13 +1,15 @@
 package sv.edu.udb.rbo.beans;
 
 import java.io.Serializable;
+import java.sql.Date;
 import java.sql.Time;
 
 /**
  * JavaBean que representa una fila de la tabla Marca.
  *
  * <p>{@code tipoMarca} usa los valores del ENUM de la base: entrada, receso o salida.
- * La fecha y la hora las pone la base con sus valores por defecto al insertar.</p>
+ * En la marca del empleado la fecha y la hora las pone la base con sus valores por defecto al
+ * insertar; en un permiso de RH ({@link Permiso}) las fija RH.</p>
  */
 public class Marca implements Serializable {
 
@@ -21,7 +23,7 @@ public class Marca implements Serializable {
     private String tipoMarca = "";
     private String comentario = "";
     private Time horaMarca = null;
-    private Time fechaMarca = null;
+    private Date fechaMarca = null; // columna DATE
 
     public void setIdMarca(int idMarca) {
         this.idMarca = idMarca;
@@ -36,11 +38,11 @@ public class Marca implements Serializable {
         return horaMarca;
     }
 
-    public Time getFechaMarca() {
+    public Date getFechaMarca() {
         return fechaMarca;
     }
 
-    public void setFechaMarca(Time fechaMarca) {
+    public void setFechaMarca(Date fechaMarca) {
         this.fechaMarca = fechaMarca;
     }
 

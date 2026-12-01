@@ -31,7 +31,7 @@
         </c:if>
 
         <h2>¡Hola, <c:out value="${sessionScope.empleado.nombre}"/>!</h2>
-        <p>Bienvenido a la <strong>Interfaz de Recursos Humanos</strong>: administración de empleados y tarifas.</p>
+        <p>Bienvenido a la <strong>Interfaz de Recursos Humanos</strong>: administración de empleados, tarifas, horarios y permisos.</p>
 
         <c:choose>
             <c:when test="${resumen.baseDisponible}">

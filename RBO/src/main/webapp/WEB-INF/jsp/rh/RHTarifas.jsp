@@ -2,7 +2,7 @@
 <%@taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
 <%@taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt"%>
 <%--
-    Vista: registrar una tarifa y ver el historial.
+    Vista: registrar un cambio de tarifa u horario y ver el historial.
     Datos que recibe del controlador (RHServlet):
       requestScope.empleados       (List<beans.Empleado>) opciones del select de empleado.
       requestScope.errorEmpleados  (String, opcional)     error al leer los empleados.
@@ -13,6 +13,9 @@
       requestScope.errorDetalle    (String, opcional)     mensaje original del driver, para depurar.
       requestScope.mensajeOk       (String, opcional)     confirmación tras registrar (llega con ?ok=1).
     Si hubo error, el formulario conserva lo que se escribió (param.*).
+    La tarifa y el horario se cambian por separado: el select tipoCambio deshabilita (con JavaScript)
+    los campos que no se cambian, y el navegador no envía los campos deshabilitados. El servidor
+    no lee tipoCambio: lo que llega en blanco conserva el valor actual del empleado.
 --%>
 <!DOCTYPE html>
 <html lang="es">
@@ -30,7 +33,11 @@
     <jsp:include page="/WEB-INF/jsp/rh/RHMenu.jsp" flush="true"/>
 
     <main class="admin-contenido">
-        <h2>Registrar nueva tarifa</h2>
+        <h2>Registrar cambio de tarifa u horario</h2>
+        <p>
+            Seleccione qué desea modificar. Los campos deshabilitados conservarán los valores
+            actuales del empleado (tabla Empleado).
+        </p>
 
         <c:if test="${not empty mensajeOk}">
             <div class="exito-msg"><c:out value="${mensajeOk}"/></div>
@@ -50,10 +57,9 @@
             <div class="error-msg"><c:out value="${errorEmpleados}"/></div>
         </c:if>
 
-        <%-- Valores por defecto del formulario; si hubo error se conserva lo que se escribió. --%>
+        <%-- Valores por defecto del formulario; si hubo error se conserva lo que se escribió.
+             Las horas no traen valor por defecto: en blanco significa "conservar el actual". --%>
         <c:set var="valorFecha" value="${empty param.fecha ? hoy : param.fecha}"/>
-        <c:set var="valorEntrada" value="${empty param.horaEntrada ? '08:00' : param.horaEntrada}"/>
-        <c:set var="valorSalida" value="${empty param.horaSalida ? '17:00' : param.horaSalida}"/>
 
         <form action="<c:url value='/rh'/>" method="POST" class="formulario">
             <input type="hidden" name="action" value="registrar-tarifa">
@@ -72,32 +78,45 @@
             </div>
 
             <div class="campo">
-                <label for="tarifa">Tarifa por hora ($):</label>
-                <input type="number" id="tarifa" name="tarifa" step="0.01" min="0.01" placeholder="0.00" required
-                       value="<c:out value='${param.tarifa}'/>">
+                <label for="tipoCambio">¿Qué desea modificar?</label>
+                <select id="tipoCambio" name="tipoCambio">
+                    <option value="tarifa">Solo tarifa</option>
+                    <option value="horario" ${param.tipoCambio == 'horario' ? 'selected' : ''}>Solo horario</option>
+                    <option value="ambos" ${param.tipoCambio == 'ambos' ? 'selected' : ''}>Tarifa y horario</option>
+                </select>
             </div>
 
             <div class="campo">
-                <label for="fecha">Fecha de tarifa:</label>
+                <label for="fecha">Fecha de aplicación:</label>
                 <input type="date" id="fecha" name="fecha" required
                        value="<c:out value='${valorFecha}'/>">
             </div>
 
             <div class="campo">
+                <label for="tarifa">Tarifa por hora ($):</label>
+                <input type="number" id="tarifa" name="tarifa" step="0.01" min="0.01" placeholder="0.00"
+                       value="<c:out value='${param.tarifa}'/>">
+            </div>
+
+            <div class="campo">
                 <label for="horaEntrada">Hora de entrada:</label>
-                <input type="time" id="horaEntrada" name="horaEntrada" required
-                       value="<c:out value='${valorEntrada}'/>">
+                <input type="time" id="horaEntrada" name="horaEntrada"
+                       value="<c:out value='${param.horaEntrada}'/>">
             </div>
 
             <div class="campo">
                 <label for="horaSalida">Hora de salida:</label>
-                <input type="time" id="horaSalida" name="horaSalida" required
-                       value="<c:out value='${valorSalida}'/>">
+                <input type="time" id="horaSalida" name="horaSalida"
+                       value="<c:out value='${param.horaSalida}'/>">
             </div>
 
             <div class="acciones">
-                <button type="submit" class="btn">Guardar tarifa</button>
+                <button type="submit" class="btn">Guardar cambio</button>
             </div>
+            <p class="texto-tenue">
+                Se agregará un nuevo registro al historial de tarifas.
+                Los datos originales del empleado no se modificarán.
+            </p>
         </form>
 
         <h2>Historial de tarifas</h2>
@@ -144,6 +163,30 @@
         </c:choose>
     </main>
 </div>
+
+<script>
+    (function () {
+        var tipoCambio = document.getElementById('tipoCambio');
+        var tarifa = document.getElementById('tarifa');
+        var entrada = document.getElementById('horaEntrada');
+        var salida = document.getElementById('horaSalida');
+
+        // Solo se envía lo que se cambia; un campo deshabilitado no viaja y conserva el valor actual.
+        function actualizarCampos() {
+            var cambiarTarifa = tipoCambio.value !== 'horario';
+            var cambiarHorario = tipoCambio.value !== 'tarifa';
+            tarifa.disabled = !cambiarTarifa;
+            tarifa.required = cambiarTarifa;
+            entrada.disabled = !cambiarHorario;
+            entrada.required = cambiarHorario;
+            salida.disabled = !cambiarHorario;
+            salida.required = cambiarHorario;
+        }
+
+        tipoCambio.addEventListener('change', actualizarCampos);
+        actualizarCampos();
+    })();
+</script>
 
 </body>
 </html>

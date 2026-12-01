@@ -13,6 +13,9 @@
 <c:url var="urlTarifas" value="/rh">
     <c:param name="action" value="tarifas"/>
 </c:url>
+<c:url var="urlPermisos" value="/rh">
+    <c:param name="action" value="permisos"/>
+</c:url>
 <c:url var="urlMarca" value="/rbo">
     <c:param name="action" value="marca"/>
 </c:url>
@@ -20,7 +23,8 @@
     <h3>Recursos Humanos</h3>
     <a href="${urlInicio}" class="${seccion == 'inicio' ? 'activo' : ''}">Inicio</a>
     <a href="${urlEmpleados}" class="${seccion == 'empleados' ? 'activo' : ''}">Empleados</a>
-    <a href="${urlTarifas}" class="${seccion == 'tarifas' ? 'activo' : ''}">Tarifas</a>
+    <a href="${urlTarifas}" class="${seccion == 'tarifas' ? 'activo' : ''}">Tarifas y horarios</a>
+    <a href="${urlPermisos}" class="${seccion == 'permisos' ? 'activo' : ''}">Permisos</a>
     <%-- La sesión de prueba (modo desarrollo) no tiene un empleado real que pueda marcar --%>
     <c:if test="${empty sessionScope.sesionDePrueba}">
         <a href="${urlMarca}">Mi marca de asistencia</a>

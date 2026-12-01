@@ -13,11 +13,20 @@ public class AuditoriaPeer {
                                  String accion, String nombreTabla,
                                  String llavePrimaria, String usuario,
                                  String estadoAnterior) throws SQLException {
+        try (Connection connection = dataManager.getConnection()) {
+            return logCambio(connection, accion, nombreTabla, llavePrimaria, usuario, estadoAnterior);
+        }
+    }
+
+    /** Igual que el anterior, pero en una conexión ajena (por ejemplo, dentro de una transacción). */
+    private static int logCambio(Connection connection,
+                                 String accion, String nombreTabla,
+                                 String llavePrimaria, String usuario,
+                                 String estadoAnterior) throws SQLException {
         String sql = "INSERT INTO auditoria (accion, nombre_tabla, llave_primaria, usuario, estado_anterior) " +
                 "VALUES (?, ?, ?, ?, ?)";
 
-        try(Connection connection = dataManager.getConnection();
-            PreparedStatement ps = connection.prepareStatement(sql)){
+        try(PreparedStatement ps = connection.prepareStatement(sql)){
 
             ps.setString(1, accion);
             ps.setString(2, nombreTabla);
@@ -75,6 +84,20 @@ public class AuditoriaPeer {
 
     public static int logMarca(DataManager dataManager, String signedUser, Marca marca) throws SQLException {
         return logCambio(dataManager,
+                "insertar",
+                "marca",
+                String.valueOf(marca.getIdMarca()),
+                signedUser,
+                "");
+    }
+
+    /**
+     * La misma auditoría que {@link #logMarca(DataManager, String, Marca)}, pero dentro de la
+     * transacción del llamador: la usa el registro de permisos de RH, para que las marcas del
+     * permiso y su auditoría se guarden juntas o no se guarde nada.
+     */
+    public static int logMarca(Connection connection, String signedUser, Marca marca) throws SQLException {
+        return logCambio(connection,
                 "insertar",
                 "marca",
                 String.valueOf(marca.getIdMarca()),

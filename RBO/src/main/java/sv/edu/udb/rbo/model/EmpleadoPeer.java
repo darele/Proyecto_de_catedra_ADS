@@ -103,16 +103,37 @@ public final class EmpleadoPeer {
                 if (!rs.next()) {
                     return null;
                 }
-                double tarifa = rs.getDouble("tarifa");
+                // wasNull() habla de la ÚLTIMA columna leída: hay que preguntarlo justo después de
+                // getDouble. Así una tarifa NULL ("sin tarifa") llega como null y no como 0.0.
+                double valorTarifa = rs.getDouble("tarifa");
+                Double tarifa = rs.wasNull() ? null : valorTarifa;
                 return new Empleado(
                         rs.getString("id_empleado"),
                         rs.getString("nombre"),
                         rs.getString("Apellido"),
-                        rs.wasNull() ? null : tarifa,
+                        tarifa,
                         rs.getTime("hora_entrada"),
                         rs.getTime("hora_salida"),
                         rs.getInt("tiempo_receso"),
                         rs.getString("rol"));
+            }
+        }
+    }
+
+    /**
+     * Bloquea la fila del empleado hasta que termine la transacción ({@code SELECT ... FOR UPDATE}).
+     * Así dos registros de permiso para el mismo empleado se hacen uno después del otro y no
+     * pueden pasar los dos la revisión de cruces. Debe ser la primera consulta de la transacción.
+     *
+     * @param connection conexión con autocommit apagado (la maneja el DataManager).
+     * @return {@code false} si el empleado no existe.
+     */
+    public static boolean bloquearPorId(Connection connection, String idEmpleado) throws SQLException {
+        String sql = "SELECT id_empleado FROM Empleado WHERE id_empleado = ? FOR UPDATE";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, idEmpleado);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
             }
         }
     }

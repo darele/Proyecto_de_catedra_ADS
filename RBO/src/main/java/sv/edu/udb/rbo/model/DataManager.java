@@ -16,6 +16,7 @@ import javax.servlet.ServletContext;
 import javax.sql.DataSource;
 import sv.edu.udb.rbo.beans.Empleado;
 import sv.edu.udb.rbo.beans.Marca;
+import sv.edu.udb.rbo.beans.Permiso;
 import sv.edu.udb.rbo.beans.ResumenAdmin;
 import sv.edu.udb.rbo.beans.ResumenRH;
 import sv.edu.udb.rbo.beans.Tarifa;
@@ -286,14 +287,15 @@ public class DataManager {
     // ------------------------------------------------------------------ tarifas (Interfaz de RH)
 
     /**
-     * Registra una tarifa. Antes de insertar revisa que el empleado exista, para dar un
-     * mensaje claro en lugar del error de llave foránea.
+     * Registra una tarifa (un cambio de tarifa u horario: cada fila es el registro completo de
+     * fecha, horario y tarifa). Antes de insertar revisa que el empleado exista, para dar un
+     * mensaje claro en lugar del error de llave foránea. No modifica la tabla Empleado.
      *
      * @throws BaseDatosException NO_ENCONTRADO si el carnet no existe, u otro tipo si falla la base.
      */
     public void registrarTarifa(Tarifa tarifa) throws BaseDatosException {
         intentarAsegurarEsquema();
-        String operacion = "registrar la tarifa del empleado " + tarifa.getIdEmpleado();
+        String operacion = "registrar el cambio de tarifa u horario del empleado " + tarifa.getIdEmpleado();
         try {
             if (EmpleadoPeer.buscarPorId(this, tarifa.getIdEmpleado()) == null) {
                 throw noEncontrado(tarifa.getIdEmpleado());
@@ -307,6 +309,113 @@ public class DataManager {
     /** Historial: las tarifas más recientes (ver {@link TarifaPeer#LIMITE_HISTORIAL}). */
     public List<Tarifa> getTarifasRecientes() throws SQLException {
         return TarifaPeer.listarRecientes(this);
+    }
+
+    // ------------------------------------------------------------------ permisos (Interfaz de RH)
+
+    /** Mensaje cuando el permiso choca con otro que el empleado ya tiene ese día. */
+    public static final String MENSAJE_PERMISO_CRUZADO =
+            "Ya existe un permiso registrado para ese horario o un periodo que se cruza con el solicitado.";
+
+    /** Mensaje cuando el permiso llega incompleto o no se pudo insertar. */
+    static final String MENSAJE_PERMISO_INVALIDO =
+            "No se pudo registrar el permiso. Verifique los datos ingresados.";
+
+    /**
+     * Registra un permiso laboral como dos marcas del mismo día (entrada a la hora de inicio y
+     * salida a la hora final, ver {@link Permiso}). Todo va en una sola transacción:
+     * <ol>
+     *   <li>bloquea la fila del empleado ({@code SELECT ... FOR UPDATE}): si llegan dos permisos
+     *       a la vez para el mismo empleado, el segundo espera a que termine el primero y luego
+     *       ve sus marcas, así que los dos no pueden pasar la revisión de cruces;</li>
+     *   <li>revisa que no choque con otro permiso de ese día ({@link Permiso#seCruzaCon});</li>
+     *   <li>inserta las dos marcas y su auditoría (la misma que la de las marcas del empleado,
+     *       con {@code usuario} = quien registra el permiso);</li>
+     *   <li>confirma. Si algo falla se deshace todo: nunca queda medio permiso ni un permiso sin
+     *       auditoría.</li>
+     * </ol>
+     *
+     * @param usuario carnet de quien registra el permiso (columna usuario de la auditoría).
+     * @throws IllegalArgumentException si el permiso viene incompleto (el controlador ya lo valida).
+     * @throws BaseDatosException NO_ENCONTRADO si el empleado no existe, DUPLICADO si choca con
+     *         otro permiso, BLOQUEO si la fila sigue bloqueada, u otro tipo si falla la base.
+     */
+    public void registrarPermiso(Permiso permiso, String usuario) throws BaseDatosException {
+        verificarPermiso(permiso);
+        intentarAsegurarEsquema();
+        String operacion = "registrar el permiso del empleado " + permiso.getIdEmpleado();
+        try (Connection connection = getConnection()) {
+            boolean autoCommitOriginal = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            boolean confirmado = false;
+            try {
+                registrarPermisoEnTransaccion(connection, permiso, usuario);
+                connection.commit();
+                confirmado = true;
+            } finally {
+                // Se deshace ANTES de restaurar el autocommit, pase lo que pase (también ante un
+                // Error como OutOfMemoryError): volver a autocommit=1 confirma lo pendiente (JDBC y
+                // MySQL), y una entrada sin su salida bloquearía los permisos de ese día.
+                if (!confirmado) {
+                    deshacer(connection);
+                }
+                restaurarAutoCommit(connection, autoCommitOriginal);
+            }
+        } catch (SQLException e) {
+            throw registrar(BaseDatosException.desde(e, operacion), e);
+        }
+    }
+
+    private static void registrarPermisoEnTransaccion(Connection connection, Permiso permiso, String usuario)
+            throws SQLException, BaseDatosException {
+        String idEmpleado = permiso.getIdEmpleado();
+        // Primera consulta de la transacción: así la lectura de marcas que sigue ya ve los
+        // permisos que otro registro haya confirmado mientras se esperaba el bloqueo.
+        if (!EmpleadoPeer.bloquearPorId(connection, idEmpleado)) {
+            throw noEncontrado(idEmpleado);
+        }
+        if (permiso.seCruzaCon(MarcaPeer.listarPermisos(connection, idEmpleado, permiso.getFecha()))) {
+            throw new BaseDatosException(BaseDatosException.Tipo.DUPLICADO, MENSAJE_PERMISO_CRUZADO);
+        }
+        for (Marca marca : List.of(permiso.marcaDeInicio(), permiso.marcaDeFin())) {
+            int idMarca = MarcaPeer.insertarConFechaYHora(connection, marca);
+            if (idMarca <= 0) {
+                throw new BaseDatosException(BaseDatosException.Tipo.OTRO, MENSAJE_PERMISO_INVALIDO);
+            }
+            marca.setIdMarca(idMarca);
+            AuditoriaPeer.logMarca(connection, usuario, marca);
+        }
+    }
+
+    /**
+     * Revisión defensiva de los datos (la misma del antiguo PermisoDAO). El controlador ya los
+     * valida con mensajes específicos, así que aquí solo llega un permiso mal armado.
+     */
+    private static void verificarPermiso(Permiso permiso) {
+        String id = (permiso == null) ? null : permiso.getIdEmpleado();
+        if (id == null || id.trim().isEmpty() || id.length() > 10
+                || permiso.getFecha() == null || permiso.getHoraInicio() == null || permiso.getHoraFin() == null
+                || !permiso.getHoraFin().toLocalTime().isAfter(permiso.getHoraInicio().toLocalTime())
+                || permiso.getDetalle().length() > Marca.MAX_COMENTARIO) {
+            throw new IllegalArgumentException(MENSAJE_PERMISO_INVALIDO);
+        }
+    }
+
+    private static void deshacer(Connection connection) {
+        try {
+            connection.rollback();
+        } catch (SQLException e) {
+            LOG.log(Level.WARNING, "No se pudo deshacer la transacción: {0}", e.getMessage());
+        }
+    }
+
+    /** Deja la conexión como estaba antes de devolverla al pool. Un error aquí no tapa el original. */
+    private static void restaurarAutoCommit(Connection connection, boolean autoCommit) {
+        try {
+            connection.setAutoCommit(autoCommit);
+        } catch (SQLException e) {
+            LOG.log(Level.WARNING, "No se pudo restaurar el autocommit de la conexión: {0}", e.getMessage());
+        }
     }
 
     /**

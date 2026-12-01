@@ -47,7 +47,7 @@
         <url-pattern>/admin</url-pattern>
     </servlet-mapping>
 
-    <!-- Controlador de la Interfaz de RH (empleados y tarifas). -->
+    <!-- Controlador de la Interfaz de RH (empleados, tarifas y permisos). -->
     <servlet>
         <servlet-name>RHServlet</servlet-name>
         <servlet-class>sv.edu.udb.rbo.rh.RHServlet</servlet-class>

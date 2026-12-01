@@ -105,13 +105,14 @@ RBO/
     │   │   ├── admin/
     │   │   │   └── AdminServlet.java    ← CONTROLADOR de la Interfaz de Admin
     │   │   ├── rh/
-    │   │   │   └── RHServlet.java       ← CONTROLADOR de la Interfaz de RH (empleados y tarifas)
+    │   │   │   └── RHServlet.java       ← CONTROLADOR de la Interfaz de RH (empleados, tarifas y permisos)
     │   │   ├── beans/                   ← MODELO: JavaBeans (datos que viajan a las vistas)
     │   │   │   ├── Empleado.java
     │   │   │   ├── Marca.java
     │   │   │   ├── AccionMarca.java     ← acciones del botón de marca (Entrada, Receso, …)
     │   │   │   ├── EstadoMarca.java     ← estado de la jornada (colores y textos de la vista)
     │   │   │   ├── Tarifa.java
+    │   │   │   ├── Permiso.java         ← permiso de RH (se guarda como dos marcas) y su revisión de cruces
     │   │   │   ├── ResumenAdmin.java
     │   │   │   └── ResumenRH.java
     │   │   └── model/                   ← MODELO: acceso a datos (DataManager + Peers)
@@ -143,7 +144,8 @@ RBO/
     │               └── rh/
     │                   ├── RHInicio.jsp         ← portada de RH (totales)
     │                   ├── RHEmpleados.jsp      ← empleados con su horario
-    │                   ├── RHTarifas.jsp        ← registrar tarifa + historial
+    │                   ├── RHTarifas.jsp        ← cambio de tarifa u horario + historial
+    │                   ├── RHPermisos.jsp       ← registro de permisos laborales
     │                   └── RHMenu.jsp           ← fragmento: menú lateral
     └── test/java/sv/edu/udb/rbo/        ← pruebas JUnit 5
 ```
@@ -163,7 +165,7 @@ Navegador ──► /rbo?action=marca ──► RboServlet (controlador)
 |---|---|---|
 | `/RBO/rbo` | `RboServlet` | *(ninguna)* login · `login` · `logout` · `marca` · `registrarMarca` |
 | `/RBO/admin` | `AdminServlet` | *(ninguna)* / `inicio` · `empleados` |
-| `/RBO/rh` | `RHServlet` | *(ninguna)* / `inicio` · `empleados` · `tarifas` · `registrar-tarifa` (POST) |
+| `/RBO/rh` | `RHServlet` | *(ninguna)* / `inicio` · `empleados` · `tarifas` · `permisos` · `registrar-tarifa` (POST) · `registrar-permiso` (POST) |
 
 ### Reglas del proyecto (tomadas del libro)
 
@@ -232,11 +234,30 @@ Las reglas de la sección también se prueban sin servidor en `src/test/java/sv/
 
 - **URL:** `http://localhost:8080/RBO/rh`
 - **Quién entra:** los roles `RH` (el login los redirige ahí) y `admin`. Los demás reciben *403 – Acceso denegado*.
-- **Pantallas:** portada con totales, lista de empleados con horario, y registro de tarifas con su historial (últimas 100).
-- **Archivos:** `rh/RHServlet.java` (controlador), `model/TarifaPeer.java` (SQL de Tarifa) y `WEB-INF/jsp/rh/*.jsp` (vistas).
+- **Pantallas:** portada con totales, lista de empleados con horario, cambio de tarifa u horario con su historial (últimas 100), y registro de permisos.
+- **Archivos:** `rh/RHServlet.java` (controlador), `beans/Permiso.java`, `model/TarifaPeer.java` (SQL de Tarifa), los métodos de permisos de `model/MarcaPeer.java` y `WEB-INF/jsp/rh/*.jsp` (vistas).
 - Con el modo desarrollo activo, `/rh` entra con un *usuario de RH de prueba*.
-- Las validaciones del formulario de tarifas se prueban sin servidor en `src/test/java/sv/edu/udb/rbo/rh/RHServletTest.java`.
-- Reemplaza al antiguo paquete `recursoshumanos` (`TarifaServlet` + DAOs + `RH/RHindex.jsp`), que no seguía el patrón del proyecto.
+- Las validaciones de los formularios se prueban sin servidor en `src/test/java/sv/edu/udb/rbo/rh/RHServletTest.java`, y la revisión de cruces de permisos en `src/test/java/sv/edu/udb/rbo/beans/PermisoTest.java`.
+- Reemplaza al antiguo paquete `recursoshumanos` (`TarifaServlet`, `PermisoServlet`, DAOs y `RH/RHindex.jsp`), que no seguía el patrón del proyecto.
+
+### Cambio de tarifa u horario (`action=tarifas`)
+
+- La tarifa y el horario se cambian **por separado**. El selector *¿Qué desea modificar?* deshabilita los campos que no se cambian.
+- Lo que llega en blanco **conserva el valor actual del empleado**, leído de la tabla `Empleado`. Cada campo se decide por su cuenta: cambiar solo la hora de entrada conserva la tarifa y la hora de salida. La regla *salida posterior a entrada* se revisa con el horario ya combinado.
+- Siempre se agrega una fila completa a `Tarifa` (fecha de aplicación, horario y tarifa). La tabla `Empleado` **no** se modifica, así que dos cambios seguidos no se acumulan: el segundo toma los valores de `Empleado`, no los del primer cambio.
+- Si no se cambia nada, el mensaje es *Ingrese una nueva tarifa o un nuevo horario.* Si el empleado no tiene tarifa y no se escribe una, el mensaje es *El empleado no tiene una tarifa asignada.*
+
+### Permisos laborales (`action=permisos`)
+
+- Un permiso es un período de un solo día (la hora final debe ser posterior a la de inicio). Se guarda en la tabla `Marca` como **dos marcas**, una `entrada` a la hora de inicio y una `salida` a la hora final, para que cuente como tiempo trabajado. No hay tabla nueva.
+- Las dos marcas llevan el comentario `Permiso autorizado RH` o `Permiso autorizado RH: motivo`. El motivo admite **77 caracteres**, lo que cabe en `Marca.comentario` (100) después del prefijo.
+- `DataManager.registrarPermiso` hace todo en **una transacción**:
+  1. Bloquea la fila del empleado con `SELECT … FOR UPDATE`, para que dos registros simultáneos no pasen los dos la revisión.
+  2. Rechaza el permiso si se cruza con otro permiso del empleado ese día. El mensaje es *Ya existe un permiso registrado para ese horario o un periodo que se cruza con el solicitado.* Un permiso idéntico o una superposición parcial cuentan como cruce. Que uno termine justo cuando empieza el otro no cuenta.
+  3. Inserta las dos marcas y su auditoría (`accion = insertar`, `usuario` = quien registra el permiso).
+  4. Confirma. Si algo falla se deshace todo.
+- El texto `Permiso autorizado RH` queda **reservado**: el empleado no puede empezar con él el comentario de su propia marca (sin importar mayúsculas), porque esa marca pasaría por un permiso. La consulta que busca los permisos compara el prefijo **exacto** (`LIKE CAST(? AS BINARY)`), no con la collation de la columna, que ignora mayúsculas y tildes: así una variante como `Pérmiso autorizado RH` no cuenta como permiso.
+- Las marcas de permiso no cambian el estado de la marca del empleado (*Entrada / Receso / Salida*). Ese estado vive en la sesión del empleado, no se calcula con las filas de `Marca`. Sí suman en el contador *marcas de hoy* de la Interfaz de Admin.
 
 ---
 
@@ -247,4 +268,5 @@ Las reglas de la sección también se prueban sin servidor en `src/test/java/sv/
 - Después de marcar **Salida**, la caja queda en rojo aunque se recargue la página. Antes volvía a verde.
 - El estado de la marca solo avanza si la marca **se guardó** en la base.
 - Un `tipo_marca` desconocido se ignora. Antes se registraba como salida.
+- El comentario de la marca del empleado no puede empezar con `Permiso autorizado RH`: ese texto identifica los permisos que registra RH.
 - Los nombres y comentarios se muestran escapados, para evitar inyección de HTML.

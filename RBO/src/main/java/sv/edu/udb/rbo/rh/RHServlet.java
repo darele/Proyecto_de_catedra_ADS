@@ -18,6 +18,7 @@ import javax.servlet.http.HttpSession;
 import sv.edu.udb.rbo.ModoDesarrollo;
 import sv.edu.udb.rbo.RboServlet;
 import sv.edu.udb.rbo.beans.Empleado;
+import sv.edu.udb.rbo.beans.Permiso;
 import sv.edu.udb.rbo.beans.Tarifa;
 import sv.edu.udb.rbo.model.BaseDatosException;
 import sv.edu.udb.rbo.model.DataManager;
@@ -28,14 +29,15 @@ import sv.edu.udb.rbo.model.DataManager;
  * <p>Sigue el mismo patrón que {@link sv.edu.udb.rbo.admin.AdminServlet}: cada rol tiene su
  * controlador, su paquete y sus vistas (WEB-INF/jsp/rh/), y comparte con las demás interfaces
  * el modelo (DataManager) y la sesión del login. Reemplaza al antiguo paquete
- * {@code recursoshumanos} (TarifaServlet + DAOs + RH/RHindex.jsp).</p>
+ * {@code recursoshumanos} (TarifaServlet + PermisoServlet + DAOs + RH/RHindex.jsp).</p>
  *
  * <p>Se llega aquí después del login cuando el rol es "RH" (RboServlet redirige a {@code /rh}).
  * El admin también puede entrar. Con el modo desarrollo activo (ver {@link ModoDesarrollo}),
  * si nadie inició sesión se crea una sesión de prueba con un usuario de RH ficticio.</p>
  *
- * <p>Acciones: (ninguna) o inicio | empleados | tarifas (vistas);
- * registrar-tarifa (POST que guarda una tarifa).
+ * <p>Acciones: (ninguna) o inicio | empleados | tarifas | permisos (vistas);
+ * registrar-tarifa (POST que guarda un cambio de tarifa u horario) y
+ * registrar-permiso (POST que guarda un permiso laboral).
  * Para agregar una pantalla: (1) un case en {@link #resolverVista(String)}, (2) cargar sus
  * datos en {@link #prepararDatos}, (3) crear su JSP en WEB-INF/jsp/rh/ y (4) un enlace en
  * RHMenu.jsp.</p>
@@ -49,6 +51,7 @@ public class RHServlet extends HttpServlet {
     static final String VISTA_INICIO = "RHInicio.jsp";
     static final String VISTA_EMPLEADOS = "RHEmpleados.jsp";
     static final String VISTA_TARIFAS = "RHTarifas.jsp";
+    static final String VISTA_PERMISOS = "RHPermisos.jsp";
 
     /** Largo máximo del carnet (columna id_empleado VARCHAR(10)). */
     static final int LARGO_CARNET = 10;
@@ -98,19 +101,29 @@ public class RHServlet extends HttpServlet {
         // TopMenu.jsp resalta la interfaz activa en el selector de interfaces.
         request.setAttribute(RboServlet.ATRIBUTO_INTERFAZ, "rh");
 
-        if ("registrar-tarifa".equals(request.getParameter("action"))) {
+        String action = request.getParameter("action");
+        if ("registrar-tarifa".equals(action)) {
             registrarTarifa(request, response);
             return;
         }
+        if ("registrar-permiso".equals(action)) {
+            registrarPermiso(request, response, empleado);
+            return;
+        }
 
-        String vista = resolverVista(request.getParameter("action"));
+        String vista = resolverVista(action);
         prepararDatos(vista, request);
         forward(request, response, vista);
     }
 
     /**
-     * Guarda una tarifa. Solo por POST.
-     * Éxito: redirige al historial con ?ok=1 (patrón PRG, recargar no la repite).
+     * Guarda un cambio de tarifa u horario. Solo por POST.
+     *
+     * <p>La tarifa y el horario se cambian por separado: lo que se deja en blanco conserva el
+     * valor actual del empleado (tabla Empleado). Siempre se agrega una fila nueva a Tarifa con
+     * los datos completos; la tabla Empleado no se modifica.</p>
+     *
+     * Éxito: redirige al historial con ?ok=1 (patrón PRG, recargar no lo repite).
      * Error: vuelve al formulario con el mensaje y los valores que se escribieron.
      */
     private void registrarTarifa(HttpServletRequest request, HttpServletResponse response)
@@ -120,46 +133,122 @@ public class RHServlet extends HttpServlet {
             return;
         }
         try {
-            Tarifa tarifa = validarTarifa(
-                    request.getParameter("idEmpleado"),
+            String idEmpleado = validarCarnet(request.getParameter("idEmpleado"));
+            Empleado actual = dataManager.getEmpleado(idEmpleado); // NO_ENCONTRADO si no existe
+            Tarifa tarifa = validarCambioTarifa(
+                    idEmpleado,
                     request.getParameter("fecha"),
                     request.getParameter("horaEntrada"),
                     request.getParameter("horaSalida"),
-                    request.getParameter("tarifa"));
+                    request.getParameter("tarifa"),
+                    actual);
             dataManager.registrarTarifa(tarifa);
             response.sendRedirect(request.getContextPath() + "/rh?action=tarifas&ok=1");
         } catch (IllegalArgumentException e) {
-            mostrarTarifasConError(request, response, e.getMessage(), null);
+            mostrarConError(request, response, VISTA_TARIFAS, e.getMessage(), null);
         } catch (BaseDatosException e) {
-            mostrarTarifasConError(request, response, e.getMessage(), e.getDetalleTecnico());
+            mostrarConError(request, response, VISTA_TARIFAS, e.getMessage(), e.getDetalleTecnico());
         }
     }
 
-    private void mostrarTarifasConError(HttpServletRequest request, HttpServletResponse response,
-                                        String error, String detalle)
+    /**
+     * Guarda un permiso laboral (dos marcas en la tabla Marca, ver {@link Permiso}). Solo por POST.
+     * La auditoría de las marcas queda a nombre de quien registra el permiso.
+     *
+     * Éxito: redirige a la pantalla de permisos con ?ok=1 (patrón PRG).
+     * Error: vuelve al formulario con el mensaje y los valores que se escribieron.
+     */
+    private void registrarPermiso(HttpServletRequest request, HttpServletResponse response, Empleado usuario)
+            throws ServletException, IOException {
+        if (!"POST".equals(request.getMethod())) {
+            response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED, "Registrar un permiso requiere POST.");
+            return;
+        }
+        try {
+            Permiso permiso = validarPermiso(
+                    request.getParameter("idEmpleado"),
+                    request.getParameter("fechaPermiso"),
+                    request.getParameter("horaInicio"),
+                    request.getParameter("horaFin"),
+                    request.getParameter("comentario"));
+            dataManager.registrarPermiso(permiso, usuario.getIdEmpleado());
+            response.sendRedirect(request.getContextPath() + "/rh?action=permisos&ok=1");
+        } catch (IllegalArgumentException e) {
+            mostrarConError(request, response, VISTA_PERMISOS, e.getMessage(), null);
+        } catch (BaseDatosException e) {
+            mostrarConError(request, response, VISTA_PERMISOS, e.getMessage(), e.getDetalleTecnico());
+        }
+    }
+
+    private void mostrarConError(HttpServletRequest request, HttpServletResponse response, String vista,
+                                 String error, String detalle)
             throws ServletException, IOException {
         request.setAttribute("error", error);
         request.setAttribute("errorDetalle", detalle);
-        prepararDatos(VISTA_TARIFAS, request);
-        forward(request, response, VISTA_TARIFAS);
+        prepararDatos(vista, request);
+        forward(request, response, vista);
     }
 
     /**
-     * Valida los datos del formulario y arma el bean. Es estática y pura para probarla con JUnit.
+     * Valida el carnet que llega del formulario y lo devuelve sin espacios.
+     *
+     * @throws IllegalArgumentException si está vacío o es más largo que la columna.
+     */
+    static String validarCarnet(String idEmpleado) {
+        if (vacio(idEmpleado)) {
+            throw new IllegalArgumentException("Seleccione el empleado.");
+        }
+        String carnet = idEmpleado.trim();
+        if (carnet.length() > LARGO_CARNET) {
+            throw new IllegalArgumentException("El carnet no puede superar " + LARGO_CARNET + " caracteres.");
+        }
+        return carnet;
+    }
+
+    /**
+     * Arma un cambio de tarifa u horario. Cada campo que llega en blanco ({@code tarifa},
+     * {@code horaEntrada}, {@code horaSalida}, cada uno por su cuenta) toma el valor actual del
+     * empleado; después se valida el registro completo con {@link #validarTarifa}. Así, cambiar
+     * solo la hora de entrada conserva la tarifa y la hora de salida, y la regla "salida posterior
+     * a entrada" se revisa con el horario ya combinado. Es estática y pura para probarla con JUnit.
+     *
+     * @param actual el empleado tal como está en la base (de él salen los valores que se conservan).
+     * @throws IllegalArgumentException con un mensaje listo para mostrar si algún dato no es válido.
+     */
+    static Tarifa validarCambioTarifa(String idEmpleado, String fecha, String entrada, String salida,
+                                      String monto, Empleado actual) {
+        String carnet = validarCarnet(idEmpleado);
+
+        boolean cambiarTarifa = !vacio(monto);
+        boolean cambiarEntrada = !vacio(entrada);
+        boolean cambiarSalida = !vacio(salida);
+        if (!cambiarTarifa && !cambiarEntrada && !cambiarSalida) {
+            throw new IllegalArgumentException("Ingrese una nueva tarifa o un nuevo horario.");
+        }
+
+        if (!cambiarTarifa) {
+            monto = (actual == null || actual.getTarifa() == null) ? null : actual.getTarifa().toString();
+        }
+        if (!cambiarEntrada) {
+            entrada = (actual == null) ? null : texto(actual.getHoraEntrada());
+        }
+        if (!cambiarSalida) {
+            salida = (actual == null) ? null : texto(actual.getHoraSalida());
+        }
+        return validarTarifa(carnet, fecha, entrada, salida, monto);
+    }
+
+    /**
+     * Valida un registro completo de tarifa (ya combinado con los valores actuales del empleado)
+     * y arma el bean. Es estática y pura para probarla con JUnit.
      *
      * @throws IllegalArgumentException con un mensaje listo para mostrar si algún dato no es válido.
      */
     static Tarifa validarTarifa(String idEmpleado, String fecha, String entrada, String salida, String monto) {
-        if (vacio(idEmpleado)) {
-            throw new IllegalArgumentException("Seleccione el empleado.");
-        }
-        idEmpleado = idEmpleado.trim();
-        if (idEmpleado.length() > LARGO_CARNET) {
-            throw new IllegalArgumentException("El carnet no puede superar " + LARGO_CARNET + " caracteres.");
-        }
+        String carnet = validarCarnet(idEmpleado);
 
         if (vacio(monto)) {
-            throw new IllegalArgumentException("Ingrese una tarifa.");
+            throw new IllegalArgumentException("El empleado no tiene una tarifa asignada. Ingrese una tarifa.");
         }
         double valor;
         try {
@@ -174,14 +263,20 @@ public class RHServlet extends HttpServlet {
         if (vacio(fecha)) {
             throw new IllegalArgumentException("Seleccione una fecha.");
         }
-        if (vacio(entrada) || vacio(salida)) {
-            throw new IllegalArgumentException("Complete los horarios.");
-        }
         LocalDate fechaTarifa;
+        try {
+            fechaTarifa = LocalDate.parse(fecha.trim());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("La fecha o los horarios no son válidos.");
+        }
+
+        if (vacio(entrada) || vacio(salida)) {
+            throw new IllegalArgumentException(
+                    "El empleado no tiene un horario completo. Ingrese las horas correspondientes.");
+        }
         LocalTime horaEntrada;
         LocalTime horaSalida;
         try {
-            fechaTarifa = LocalDate.parse(fecha.trim());
             horaEntrada = LocalTime.parse(entrada.trim());
             horaSalida = LocalTime.parse(salida.trim());
         } catch (DateTimeParseException e) {
@@ -191,12 +286,63 @@ public class RHServlet extends HttpServlet {
             throw new IllegalArgumentException("La hora de salida debe ser posterior a la hora de entrada.");
         }
 
-        return new Tarifa(idEmpleado, Date.valueOf(fechaTarifa), Time.valueOf(horaEntrada),
+        return new Tarifa(carnet, Date.valueOf(fechaTarifa), Time.valueOf(horaEntrada),
                 Time.valueOf(horaSalida), valor);
+    }
+
+    /**
+     * Valida el formulario de permisos y arma el bean. Es estática y pura para probarla con JUnit.
+     * El permiso es de un solo día: la hora final debe ser posterior a la de inicio (no cruza la
+     * medianoche). El motivo es opcional y admite {@value Permiso#MAX_COMENTARIO} caracteres, lo
+     * que cabe en Marca.comentario después de "Permiso autorizado RH: ".
+     *
+     * @throws IllegalArgumentException con un mensaje listo para mostrar si algún dato no es válido.
+     */
+    static Permiso validarPermiso(String idEmpleado, String fecha, String inicio, String fin, String comentario) {
+        String carnet = validarCarnet(idEmpleado);
+
+        if (vacio(fecha)) {
+            throw new IllegalArgumentException("Seleccione la fecha del permiso.");
+        }
+        LocalDate fechaPermiso;
+        try {
+            fechaPermiso = LocalDate.parse(fecha.trim());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("La fecha o las horas no son válidas.");
+        }
+
+        if (vacio(inicio) || vacio(fin)) {
+            throw new IllegalArgumentException("Complete las horas del permiso.");
+        }
+        LocalTime horaInicio;
+        LocalTime horaFin;
+        try {
+            horaInicio = LocalTime.parse(inicio.trim());
+            horaFin = LocalTime.parse(fin.trim());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("La fecha o las horas no son válidas.");
+        }
+        if (!horaFin.isAfter(horaInicio)) {
+            throw new IllegalArgumentException("La hora final debe ser posterior a la hora de inicio.");
+        }
+
+        // El navegador cuenta un salto de línea como 1 carácter, pero lo envía como \r\n (2).
+        String motivo = (comentario == null) ? "" : comentario.replace("\r\n", "\n").trim();
+        if (motivo.length() > Permiso.MAX_COMENTARIO) {
+            throw new IllegalArgumentException(
+                    "El comentario no puede superar los " + Permiso.MAX_COMENTARIO + " caracteres.");
+        }
+
+        return new Permiso(carnet, Date.valueOf(fechaPermiso), Time.valueOf(horaInicio),
+                Time.valueOf(horaFin), motivo);
     }
 
     private static boolean vacio(String valor) {
         return valor == null || valor.trim().isEmpty();
+    }
+
+    private static String texto(Object valor) {
+        return (valor == null) ? null : valor.toString();
     }
 
     /** Regla de acceso: roles RH y admin. Es estática y pura para probarla con JUnit. */
@@ -214,6 +360,8 @@ public class RHServlet extends HttpServlet {
                 return VISTA_EMPLEADOS;
             case "tarifas":
                 return VISTA_TARIFAS;
+            case "permisos":
+                return VISTA_PERMISOS;
             case "inicio":
             default:
                 return VISTA_INICIO;
@@ -238,7 +386,16 @@ public class RHServlet extends HttpServlet {
                     request.setAttribute("errorHistorial", "No se pudo leer el historial de tarifas: " + e.getMessage());
                 }
                 if (request.getParameter("ok") != null && request.getAttribute("error") == null) {
-                    request.setAttribute("mensajeOk", "Tarifa registrada correctamente.");
+                    request.setAttribute("mensajeOk", "Tarifa u horario registrado correctamente.");
+                }
+                break;
+            case VISTA_PERMISOS:
+                request.setAttribute("seccion", "permisos");
+                request.setAttribute("hoy", LocalDate.now().toString());
+                request.setAttribute("maxComentario", Permiso.MAX_COMENTARIO);
+                cargarEmpleados(request); // para el <select> del formulario
+                if (request.getParameter("ok") != null && request.getAttribute("error") == null) {
+                    request.setAttribute("mensajeOk", "Permiso registrado correctamente.");
                 }
                 break;
             case VISTA_INICIO:

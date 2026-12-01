@@ -14,6 +14,7 @@ import sv.edu.udb.rbo.beans.AccionMarca;
 import sv.edu.udb.rbo.beans.Empleado;
 import sv.edu.udb.rbo.beans.EstadoMarca;
 import sv.edu.udb.rbo.beans.Marca;
+import sv.edu.udb.rbo.beans.Permiso;
 import sv.edu.udb.rbo.model.DataManager;
 import sv.edu.udb.rbo.model.MarcaPeer;
 
@@ -209,6 +210,10 @@ public class RboServlet extends HttpServlet {
                 } else {
                     request.setAttribute("error", "La acción seleccionada no es válida para su estado actual.");
                 }
+            } else if (Permiso.usaPrefijoReservado(accion.comentarioPara(request.getParameter("comentario")))) {
+                // Ese texto identifica en la tabla Marca los permisos que registra RH (beans.Permiso).
+                request.setAttribute("error", "El comentario no puede comenzar con \"" + Permiso.PREFIJO
+                        + "\": ese texto está reservado para los permisos que registra RH.");
             } else {
                 Marca marca = new Marca(empleado.getIdEmpleado(), accion.getTipoMarcaDB(),
                         accion.comentarioPara(request.getParameter("comentario")));
