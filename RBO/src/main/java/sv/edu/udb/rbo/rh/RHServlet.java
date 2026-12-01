@@ -142,6 +142,12 @@ public class RHServlet extends HttpServlet {
                     request.getParameter("horaSalida"),
                     request.getParameter("tarifa"),
                     actual);
+            if (request.getParameter("tipoCambio").equals("tarifa")) {
+                tarifa.setHoraEntrada(actual.getHoraEntrada());
+                tarifa.setHoraSalida(actual.getHoraSalida());
+            } else if (request.getParameter("tipoCambio").equals("horario")) {
+                tarifa.setTarifa(actual.getTarifa());
+            }
             dataManager.registrarTarifa(tarifa);
             response.sendRedirect(request.getContextPath() + "/rh?action=tarifas&ok=1");
         } catch (IllegalArgumentException e) {
@@ -282,9 +288,9 @@ public class RHServlet extends HttpServlet {
         } catch (DateTimeParseException e) {
             throw new IllegalArgumentException("La fecha o los horarios no son válidos.");
         }
-        if (!horaSalida.isAfter(horaEntrada)) {
-            throw new IllegalArgumentException("La hora de salida debe ser posterior a la hora de entrada.");
-        }
+//        if (!horaSalida.isAfter(horaEntrada)) {
+//            throw new IllegalArgumentException("La hora de salida debe ser posterior a la hora de entrada.");
+//        }
 
         return new Tarifa(carnet, Date.valueOf(fechaTarifa), Time.valueOf(horaEntrada),
                 Time.valueOf(horaSalida), valor);
