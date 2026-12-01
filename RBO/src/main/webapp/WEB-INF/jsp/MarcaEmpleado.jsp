@@ -4,8 +4,9 @@
     Vista: registro de marca de asistencia.
     Datos que recibe del controlador (RboServlet):
       requestScope.estado   (beans.EstadoMarca) estado actual de la jornada.
-      requestScope.mensaje  (String, opcional)  confirmación o error de la última marca.
-    El texto, el color de la caja y el botón salen del estado; aquí no hay lógica Java.
+      requestScope.mensaje  (String, opcional)  confirmación de la última marca.
+      requestScope.error    (String, opcional)  error de validación o base de datos.
+    El texto, el color de la caja y los botones salen del estado; aquí no hay lógica Java.
 --%>
 <c:set var="siguiente" value="${estado.siguienteAccion}"/>
 <!DOCTYPE html>
@@ -18,9 +19,9 @@
 </head>
 <body class="pagina-app">
 
-<jsp:include page="/WEB-INF/jsp/TopMenu.jsp" flush="true"/>
-
 <div class="card-marca">
+    <jsp:include page="/WEB-INF/jsp/TopMenu.jsp" flush="true"/>
+
     <h2>Registro de Marca</h2>
 
     <%-- Caja de estado actual: verde = en jornada, naranja = en receso, rojo = sin jornada --%>
@@ -33,7 +34,11 @@
         <div class="alert-info"><c:out value="${mensaje}"/></div>
     </c:if>
 
-    <form action="<c:url value='/rbo'/>" method="post">
+    <c:if test="${not empty error}">
+        <div class="error-msg"><c:out value="${error}"/></div>
+    </c:if>
+
+    <form id="formMarca" action="<c:url value='/rbo'/>" method="post">
         <input type="hidden" name="action" value="registrarMarca">
 
         <div class="comentario-group">
@@ -59,9 +64,13 @@
                     name="tipo_marca"
                     value="Salida"
                     class="btn-salida"
+                    <c:if test="${not estado.puedeSalir}">disabled="disabled"</c:if>
                     onclick="return confirm('¿Está seguro de que desea registrar su SALIDA?');">
                 Salida
             </button>
+            <c:if test="${not estado.puedeSalir}">
+                <span class="nota-salida">Debe registrar su entrada antes de poder marcar salida.</span>
+            </c:if>
         </div>
     </form>
 </div>
@@ -72,6 +81,22 @@
         var contador = document.getElementById('contador');
         comentario.addEventListener('input', function () {
             contador.textContent = comentario.value.length + ' / 100';
+        });
+
+        var form = document.getElementById('formMarca');
+        var enviando = false;
+        form.addEventListener('submit', function (e) {
+            if (enviando) {
+                e.preventDefault();
+                return;
+            }
+            enviando = true;
+            setTimeout(function () {
+                var botones = form.querySelectorAll('button[type="submit"]');
+                for (var i = 0; i < botones.length; i++) {
+                    botones[i].disabled = true;
+                }
+            }, 0);
         });
     })();
 </script>
