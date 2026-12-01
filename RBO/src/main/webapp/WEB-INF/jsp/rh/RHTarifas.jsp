@@ -16,6 +16,11 @@
     La tarifa y el horario se cambian por separado: el select tipoCambio deshabilita (con JavaScript)
     los campos que no se cambian, y el navegador no envía los campos deshabilitados. El servidor
     no lee tipoCambio: lo que llega en blanco conserva el valor actual del empleado.
+
+    CAMBIOS (rama respaldo-rh, sección "Registrar cambio de tarifa u horario" de RH/RHindex.jsp):
+      - Nuevo select tipoCambio (Solo tarifa / Solo horario / Tarifa y horario) con su JavaScript.
+      - Tarifa y horas ya no son obligatorias ni traen 08:00/17:00 por defecto.
+      - Textos: "Fecha de aplicación", "Guardar cambio" y la nota del historial.
 --%>
 <!DOCTYPE html>
 <html lang="es">

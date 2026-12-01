@@ -5,6 +5,8 @@
     Cada enlace llama al controlador /rh con su action.
     requestScope.seccion indica qué opción resaltar.
     Para agregar una pantalla, agregue aquí su enlace (ver RHServlet).
+    CAMBIO (rama respaldo-rh): nueva opción "Permisos" (action=permisos) y "Tarifas" pasa a
+    llamarse "Tarifas y horarios". En la rama eran secciones de RH/RHindex.jsp.
 --%>
 <c:url var="urlInicio" value="/rh"/>
 <c:url var="urlEmpleados" value="/rh">

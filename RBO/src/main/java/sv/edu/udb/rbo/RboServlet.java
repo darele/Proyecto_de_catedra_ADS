@@ -21,7 +21,29 @@ import sv.edu.udb.rbo.model.MarcaPeer;
 /**
  * Controlador (la "C" de MVC) de la interfaz de empleado: login, logout y marca de asistencia.
  *
+ * <p>Basado en el ShopServlet del libro:</p>
+ * <ul>
+ *   <li>{@code doGet} delega en {@code doPost}, y el parámetro {@code action} decide qué
+ *       vista JSP mostrar. Sin action, o con un action desconocido, muestra la página por
+ *       defecto (Capítulos 5 y 10, Listing 10-2).</li>
+ *   <li>Se declara y mapea en WEB-INF/web.xml en la ruta {@code /rbo}, como en eshopx
+ *       (Capítulos 7 y 10). El Capítulo 5 usa @WebServlet; aquí se dejó todo en web.xml.</li>
+ *   <li>A diferencia de ShopServlet, que solo despacha y deja que las JSP pidan los datos al
+ *       DataManager, este controlador sigue el Model 2 del Capítulo 3 (Fig. 3-2): pide los
+ *       datos al modelo, los deja en el request o en la sesión y hace forward a la vista.
+ *       Así las vistas no tienen lógica.</li>
+ * </ul>
+ *
  * <p>Acciones: (ninguna) | login | logout | marca | registrarMarca.</p>
+ *
+ * <p>CAMBIOS DE LA INTEGRACIÓN (nov. 2026):</p>
+ * <ul>
+ *   <li>Rama josue: registrarMarca valida en el servidor que la acción sea válida para el
+ *       estado actual ({@link EstadoMarca#permite}): no se puede marcar salida sin entrada ni
+ *       dos entradas seguidas. Los errores van en el atributo "error" (antes en "mensaje").</li>
+ *   <li>Rama respaldo-rh (portada a MVC): se rechaza el comentario que empiece con
+ *       "Permiso autorizado RH", porque ese texto identifica los permisos que registra RH.</li>
+ * </ul>
  */
 public class RboServlet extends HttpServlet {
 
@@ -202,6 +224,9 @@ public class RboServlet extends HttpServlet {
         EstadoMarca estadoActual = estadoEnSesion(session);
         AccionMarca accion = AccionMarca.desdeParametro(request.getParameter("tipo_marca"));
         if (accion != null) {
+            // CAMBIO (rama josue): validación en el servidor. El botón de Salida ya se deshabilita
+            // en la vista, pero aquí se vuelve a revisar por si la petición llega igual (doble
+            // clic, otra pestaña o un POST hecho a mano).
             if (!estadoActual.permite(accion)) {
                 if (accion == AccionMarca.SALIDA) {
                     request.setAttribute("error", "No puede marcar salida sin haber registrado una entrada previa.");
@@ -211,7 +236,9 @@ public class RboServlet extends HttpServlet {
                     request.setAttribute("error", "La acción seleccionada no es válida para su estado actual.");
                 }
             } else if (Permiso.usaPrefijoReservado(accion.comentarioPara(request.getParameter("comentario")))) {
-                // Ese texto identifica en la tabla Marca los permisos que registra RH (beans.Permiso).
+                // CAMBIO (rama respaldo-rh): ese texto identifica en la tabla Marca los permisos que
+                // registra RH (beans.Permiso). Si un empleado lo usara, su marca se tomaría por un
+                // permiso y bloquearía los permisos de RH de ese día.
                 request.setAttribute("error", "El comentario no puede comenzar con \"" + Permiso.PREFIJO
                         + "\": ese texto está reservado para los permisos que registra RH.");
             } else {

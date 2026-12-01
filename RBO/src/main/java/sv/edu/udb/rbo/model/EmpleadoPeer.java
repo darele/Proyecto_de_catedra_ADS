@@ -103,8 +103,10 @@ public final class EmpleadoPeer {
                 if (!rs.next()) {
                     return null;
                 }
-                // wasNull() habla de la ÚLTIMA columna leída: hay que preguntarlo justo después de
-                // getDouble. Así una tarifa NULL ("sin tarifa") llega como null y no como 0.0.
+                // CORRECCIÓN (integración respaldo-rh): antes se llamaba wasNull() después de leer
+                // rol, así que una tarifa NULL llegaba como 0.0. wasNull() habla de la ÚLTIMA columna
+                // leída: hay que preguntarlo justo después de getDouble. Así una tarifa NULL
+                // ("sin tarifa") llega como null y RHServlet puede pedir que se ingrese una.
                 double valorTarifa = rs.getDouble("tarifa");
                 Double tarifa = rs.wasNull() ? null : valorTarifa;
                 return new Empleado(
@@ -124,6 +126,7 @@ public final class EmpleadoPeer {
      * Bloquea la fila del empleado hasta que termine la transacción ({@code SELECT ... FOR UPDATE}).
      * Así dos registros de permiso para el mismo empleado se hacen uno después del otro y no
      * pueden pasar los dos la revisión de cruces. Debe ser la primera consulta de la transacción.
+     * ORIGEN (rama respaldo-rh): es el "VERIFICAR Y BLOQUEAR EMPLEADO" del antiguo PermisoDAO.
      *
      * @param connection conexión con autocommit apagado (la maneja el DataManager).
      * @return {@code false} si el empleado no existe.

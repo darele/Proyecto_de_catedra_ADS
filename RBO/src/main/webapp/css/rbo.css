@@ -369,8 +369,7 @@ body.pagina-app {
     background-color: #e0a800;
 }
 
-/* Botón de salida, pequeño y rojo */
-/* Cabecera TopMenu integrada dentro de la tarjeta de marca */
+/* CAMBIO (rama josue): cabecera TopMenu integrada dentro de la tarjeta de marca */
 .card-marca .top-bar {
     box-shadow: none;
     border-radius: 0;
@@ -381,7 +380,9 @@ body.pagina-app {
     flex-wrap: wrap;
 }
 
-/* Botón de salida, pequeño y rojo */
+/* Botón de salida, pequeño y rojo.
+   CAMBIO (rama josue): el contenedor pasa a columna para mostrar .nota-salida debajo del botón,
+   y se agregan los estilos del botón deshabilitado (sin jornada iniciada). */
 .contenedor-salida {
     display: flex;
     flex-direction: column;
@@ -585,6 +586,7 @@ code {
     transition: border-color 0.2s, box-shadow 0.2s;
 }
 
+/* CAMBIO (integración respaldo-rh): textarea del motivo en RHPermisos.jsp */
 .formulario .campo textarea {
     resize: vertical;
     min-height: 90px;
@@ -598,7 +600,8 @@ code {
     box-shadow: 0 0 0 3px rgba(0, 61, 165, 0.18);
 }
 
-/* Campo que no se va a cambiar (por ejemplo, la tarifa cuando solo se cambia el horario) */
+/* CAMBIO (integración respaldo-rh): campo que no se va a cambiar (por ejemplo, la tarifa cuando
+   solo se cambia el horario en RHTarifas.jsp) */
 .formulario .campo input:disabled {
     background-color: #e9ecef;
     color: #6c757d;
@@ -637,6 +640,8 @@ code {
     background-color: #002c77;
 }
 
+/* CAMBIO (integración respaldo-rh): botón deshabilitado, por ejemplo "Registrar permiso"
+   cuando no se pudo leer la lista de empleados */
 .btn:disabled,
 .btn:disabled:hover {
     background-color: #94a3b8;

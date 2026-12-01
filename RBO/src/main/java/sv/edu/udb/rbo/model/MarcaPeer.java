@@ -18,6 +18,10 @@ import sv.edu.udb.rbo.beans.Permiso;
  * <p>Los métodos que reciben una {@link Connection} en lugar del DataManager trabajan dentro
  * de una transacción que abre el DataManager (registro de permisos de RH): no abren ni cierran
  * la conexión.</p>
+ *
+ * <p>CAMBIOS (integración respaldo-rh): {@link #insertarConFechaYHora} y {@link #listarPermisos}
+ * son nuevos (vienen del INSERT y de existeCruce del antiguo PermisoDAO); getMarcaPorId ahora lee
+ * fecha_marca con getDate (antes getTime sobre una columna DATE).</p>
  */
 public final class MarcaPeer {
 
@@ -133,7 +137,7 @@ public final class MarcaPeer {
                 );
                 ans.setIdMarca(rs.getInt("id_marca"));
                 ans.setHoraMarca(rs.getTime("hora_marca"));
-                ans.setFechaMarca(rs.getDate("fecha_marca"));
+                ans.setFechaMarca(rs.getDate("fecha_marca")); // CORRECCIÓN: antes rs.getTime (columna DATE)
                 return ans;
             }
         }

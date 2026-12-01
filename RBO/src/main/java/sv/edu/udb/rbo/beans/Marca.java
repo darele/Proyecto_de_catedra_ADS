@@ -23,6 +23,8 @@ public class Marca implements Serializable {
     private String tipoMarca = "";
     private String comentario = "";
     private Time horaMarca = null;
+    // CORRECCIÓN (integración respaldo-rh): antes era java.sql.Time, pero la columna fecha_marca
+    // es DATE. Hacía falta para que un permiso de RH guarde la fecha elegida (MarcaPeer.insertarConFechaYHora).
     private Date fechaMarca = null; // columna DATE
 
     public void setIdMarca(int idMarca) {

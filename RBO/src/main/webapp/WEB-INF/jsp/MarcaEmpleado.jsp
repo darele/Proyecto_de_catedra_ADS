@@ -7,6 +7,12 @@
       requestScope.mensaje  (String, opcional)  confirmación de la última marca.
       requestScope.error    (String, opcional)  error de validación o base de datos.
     El texto, el color de la caja y los botones salen del estado; aquí no hay lógica Java.
+
+    CAMBIOS (rama josue):
+      - El TopMenu se incluye dentro de la tarjeta (antes iba encima, fuera de ella).
+      - Nuevo bloque "error", separado del mensaje de confirmación.
+      - El botón Salida se deshabilita si no hay jornada iniciada (estado.puedeSalir).
+      - JavaScript que evita el doble envío del formulario (doble clic).
 --%>
 <c:set var="siguiente" value="${estado.siguienteAccion}"/>
 <!DOCTYPE html>
@@ -83,6 +89,9 @@
             contador.textContent = comentario.value.length + ' / 100';
         });
 
+        // CAMBIO (rama josue): evita registrar dos marcas por un doble clic. Los botones se
+        // deshabilitan en un setTimeout para que el navegador alcance a enviar el valor
+        // tipo_marca del botón presionado (un botón deshabilitado no envía su valor).
         var form = document.getElementById('formMarca');
         var enviando = false;
         form.addEventListener('submit', function (e) {

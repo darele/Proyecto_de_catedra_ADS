@@ -18,7 +18,11 @@ public class AuditoriaPeer {
         }
     }
 
-    /** Igual que el anterior, pero en una conexión ajena (por ejemplo, dentro de una transacción). */
+    /**
+     * Igual que el anterior, pero en una conexión ajena (por ejemplo, dentro de una transacción).
+     * CAMBIO (integración respaldo-rh): el INSERT se separó de la apertura de la conexión para
+     * reutilizarlo dentro de la transacción de DataManager.registrarPermiso.
+     */
     private static int logCambio(Connection connection,
                                  String accion, String nombreTabla,
                                  String llavePrimaria, String usuario,
@@ -95,6 +99,7 @@ public class AuditoriaPeer {
      * La misma auditoría que {@link #logMarca(DataManager, String, Marca)}, pero dentro de la
      * transacción del llamador: la usa el registro de permisos de RH, para que las marcas del
      * permiso y su auditoría se guarden juntas o no se guarde nada.
+     * CAMBIO (integración respaldo-rh): método nuevo.
      */
     public static int logMarca(Connection connection, String signedUser, Marca marca) throws SQLException {
         return logCambio(connection,

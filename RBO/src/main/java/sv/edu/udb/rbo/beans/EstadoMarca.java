@@ -10,6 +10,11 @@ package sv.edu.udb.rbo.beans;
  * y lleva siempre a SIN_JORNADA.</p>
  *
  * <p>Las vistas leen las propiedades con EL, por ejemplo {@code ${estado.claseCaja}}.</p>
+ *
+ * <p>CAMBIO (rama josue): después de volver del receso el botón principal ofrece otro Receso
+ * (antes ofrecía Entrada, lo que permitía dos entradas en la misma jornada). Se agregaron
+ * {@link #isPuedeSalir()} (para deshabilitar Salida en la vista) y {@link #permite(AccionMarca)}
+ * (para validar en RboServlet).</p>
  */
 public enum EstadoMarca {
 
@@ -24,7 +29,7 @@ public enum EstadoMarca {
             AccionMarca.RETORNO),
     DE_VUELTA_DE_RECESO("estado-verde",
             "Estado actual: Has registrado entrada (Retorno de receso)",
-            AccionMarca.RECESO);
+            AccionMarca.RECESO); // CAMBIO (rama josue): antes AccionMarca.ENTRADA
 
     private final String claseCaja;
     private final String textoCaja;

@@ -291,6 +291,10 @@ public class DataManager {
      * fecha, horario y tarifa). Antes de insertar revisa que el empleado exista, para dar un
      * mensaje claro en lugar del error de llave foránea. No modifica la tabla Empleado.
      *
+     * <p>CAMBIO (rama respaldo-rh): solo cambió la documentación y el texto del error. La
+     * combinación de "lo nuevo" con los valores actuales se hace antes, en
+     * RHServlet.validarCambioTarifa, así que aquí siempre llega una fila completa.</p>
+     *
      * @throws BaseDatosException NO_ENCONTRADO si el carnet no existe, u otro tipo si falla la base.
      */
     public void registrarTarifa(Tarifa tarifa) throws BaseDatosException {
@@ -312,6 +316,16 @@ public class DataManager {
     }
 
     // ------------------------------------------------------------------ permisos (Interfaz de RH)
+    //
+    // ORIGEN (rama respaldo-rh): esta sección reemplaza a recursoshumanos.PermisoDAO, que abría su
+    // propia conexión con basededatos.Conexion (clase que ya no existe en main). La lógica es la
+    // misma (bloquear empleado, revisar cruces, insertar entrada y salida, commit o rollback),
+    // repartida según el patrón DAO-Peer:
+    //   - SQL                 -> EmpleadoPeer.bloquearPorId, MarcaPeer.listarPermisos e insertarConFechaYHora
+    //   - reglas sin base     -> beans.Permiso (seCruzaCon, getDetalle)
+    //   - transacción         -> este DataManager
+    // Diferencias con el original: se agrega la auditoría de cada marca (como las marcas del
+    // empleado, rama darwin) y los errores llegan como BaseDatosException, igual que en el resto.
 
     /** Mensaje cuando el permiso choca con otro que el empleado ya tiene ese día. */
     public static final String MENSAJE_PERMISO_CRUZADO =

@@ -19,6 +19,11 @@ import java.util.List;
  *
  * <p>Las reglas que no necesitan la base de datos (armar el comentario, revisar si choca con
  * otros permisos del día) viven aquí para probarlas con JUnit.</p>
+ *
+ * <p>ORIGEN (rama respaldo-rh): clase nueva. Reúne las reglas del antiguo
+ * {@code recursoshumanos.PermisoDAO} (prefijo del comentario, largo máximo y revisión de cruces,
+ * antes el método {@code existeCruce}) para usarlas con el patrón DAO-Peer de main. El SQL quedó
+ * en MarcaPeer/EmpleadoPeer y la transacción en DataManager.registrarPermiso.</p>
  */
 public class Permiso implements Serializable {
 

@@ -13,6 +13,11 @@
       requestScope.mensajeOk       (String, opcional)     confirmación tras registrar (llega con ?ok=1).
     Si hubo error, el formulario conserva lo que se escribió (param.*).
     El permiso se guarda como dos marcas (entrada y salida) en la tabla Marca.
+
+    ORIGEN (rama respaldo-rh): vista nueva. Es la sección "Registro de permisos" de
+    RH/RHindex.jsp pasada al esquema de vistas de main (TopMenu + RHMenu + JSTL, sin scriptlets).
+    El formulario ahora va a /rh?action=registrar-permiso en lugar de /RH/registrarPermiso.
+    El máximo del motivo es 77 (antes 78), para que quepa en Marca.comentario (ver RHServlet).
 --%>
 <!DOCTYPE html>
 <html lang="es">

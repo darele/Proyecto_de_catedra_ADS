@@ -41,6 +41,21 @@ import sv.edu.udb.rbo.model.DataManager;
  * Para agregar una pantalla: (1) un case en {@link #resolverVista(String)}, (2) cargar sus
  * datos en {@link #prepararDatos}, (3) crear su JSP en WEB-INF/jsp/rh/ y (4) un enlace en
  * RHMenu.jsp.</p>
+ *
+ * <p>CAMBIOS DE LA INTEGRACIÓN DE LA RAMA respaldo-rh (Salvador Oliva, commit 4b44b94).
+ * En esa rama los cambios estaban en el paquete antiguo; aquí se pasaron al patrón MVC:</p>
+ * <ul>
+ *   <li>TarifaServlet (cambio independiente de tarifa u horario) -> {@link #registrarTarifa}
+ *       + {@link #validarCambioTarifa}. La consulta del empleado (antes
+ *       EmpleadosDAO.obtenerEmpleadoPorId) es ahora {@code dataManager.getEmpleado}.</li>
+ *   <li>PermisoServlet (/RH/registrarPermiso) -> action {@code registrar-permiso}:
+ *       {@link #registrarPermiso} + {@link #validarPermiso}, con la vista RHPermisos.jsp.</li>
+ *   <li>PermisoDAO -> DataManager.registrarPermiso (ver ese método).</li>
+ *   <li>Los mensajes se mantienen, pero en "usted" como el resto de la aplicación
+ *       ("Ingrese" en lugar de "Ingresá").</li>
+ *   <li>A diferencia del original, se responde con redirect (PRG) en el éxito, para que
+ *       recargar la página no registre el cambio otra vez.</li>
+ * </ul>
  */
 public class RHServlet extends HttpServlet {
 
@@ -226,8 +241,11 @@ public class RHServlet extends HttpServlet {
             throw new IllegalArgumentException("Ingrese una nueva tarifa o un nuevo horario.");
         }
 
+        // CAMBIO (rama respaldo-rh): "CONSERVAR TARIFA/HORARIO ACTUAL SI NO SE MODIFICA". El valor
+        // conservado sale de la tabla Empleado (igual que en el TarifaServlet original), no del
+        // último registro de la tabla Tarifa.
         if (!cambiarTarifa) {
-            monto = (actual == null || actual.getTarifa() == null) ? null : actual.getTarifa().toString();
+            monto =(actual == null || actual.getTarifa() == null) ? null : actual.getTarifa().toString();
         }
         if (!cambiarEntrada) {
             entrada = (actual == null) ? null : texto(actual.getHoraEntrada());
@@ -326,6 +344,9 @@ public class RHServlet extends HttpServlet {
             throw new IllegalArgumentException("La hora final debe ser posterior a la hora de inicio.");
         }
 
+        // CAMBIO frente al PermisoServlet original: allí el límite era 78, pero "Permiso autorizado
+        // RH: " (23) + 78 = 101 no cabe en Marca.comentario (VARCHAR(100)) y PermisoDAO lo rechazaba
+        // con un error genérico. Aquí el límite es 77 y el mensaje dice el motivo.
         // El navegador cuenta un salto de línea como 1 carácter, pero lo envía como \r\n (2).
         String motivo = (comentario == null) ? "" : comentario.replace("\r\n", "\n").trim();
         if (motivo.length() > Permiso.MAX_COMENTARIO) {
