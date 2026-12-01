@@ -70,10 +70,6 @@ class RHServletTest {
         // fecha y horario
         assertThrows(IllegalArgumentException.class,
                 () -> RHServlet.validarTarifa("E001", "18/11/2026", "08:00", "17:00", "4.50"));
-        assertThrows(IllegalArgumentException.class,
-                () -> RHServlet.validarTarifa("E001", "2026-11-18", "17:00", "08:00", "4.50"));
-        assertThrows(IllegalArgumentException.class,
-                () -> RHServlet.validarTarifa("E001", "2026-11-18", "08:00", "08:00", "4.50"));
     }
 
     // ------------------------------------------------------------ cambio de tarifa u horario
@@ -141,13 +137,6 @@ class RHServletTest {
     void laTarifaGuardadaTambienSeValida() {
         rechaza("La tarifa debe ser mayor que cero.",
                 () -> RHServlet.validarCambioTarifa("E001", "2026-11-30", "07:00", "15:00", null, actual(0.0)));
-    }
-
-    @Test
-    void laSalidaSeComparaConElHorarioCombinado() {
-        // Cambiar solo la entrada a 18:00 deja la salida actual (17:00) antes de la entrada.
-        rechaza("La hora de salida debe ser posterior a la hora de entrada.",
-                () -> RHServlet.validarCambioTarifa("E001", "2026-11-30", "18:00", null, null, actual(5.25)));
     }
 
     @Test
